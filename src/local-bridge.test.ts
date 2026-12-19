@@ -308,3 +308,17 @@ test("session command uses private temporary credentials and removes them withou
     await rm(sandbox, { recursive: true, force: true });
   }
 }, 10000);
+
+test("terminal command downloads the bridge from a Pages subpath while allowing only the origin", () => {
+  const command = terminalCommand(
+    "https://michidk.github.io",
+    "/browsernetes/",
+  );
+  expect(command).toContain(
+    "https://michidk.github.io/browsernetes/terminal-bridge.py",
+  );
+  expect(command).toEndWith("python3 -B - 'https://michidk.github.io'");
+  expect(() =>
+    terminalCommand("https://michidk.github.io", "//elsewhere/"),
+  ).toThrow();
+});

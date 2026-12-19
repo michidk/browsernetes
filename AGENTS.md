@@ -117,3 +117,10 @@ Run `bun run check:runtime` for kernel/SDK changes and the prepared two-node
 integration for changes affecting Kubernetes. Never clone running Kubernetes
 checkpoints into new nodes: node identities, certificates and server state must
 remain fresh and private to each node.
+
+GitHub Pages uses `/browsernetes/`; browser asset URLs and guest application base
+paths must use `sitePath()`. Preserve root hosting for the ordinary local build.
+Pages packages content-addressed gzip blocks and empty private data disks because
+the prepared disk exceeds its site limit. Keep the 998 MB package check and run
+`bun scripts/check-pages.ts` after a Pages build. The managed preview remains
+stopped unless the user asks to start it.

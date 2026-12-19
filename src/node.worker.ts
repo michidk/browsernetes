@@ -1,3 +1,4 @@
+import { sitePath, basePath } from "./site-path.ts";
 import { kernelPath, unkernelPath } from "./runtime-paths.ts";
 import { serveWebSocket } from "./websocket.ts";
 import type { KernelHandle, Pty, NetBackend } from "unkernel/web";
@@ -23,7 +24,7 @@ const log = (text: string) => send({ kind: "log", text });
 async function download(path: string): Promise<Uint8Array> {
   for (let attempt = 0; ; attempt++) {
     try {
-      const response = await fetch(path, {
+      const response = await fetch(sitePath(path), {
         cache: "default",
         signal: AbortSignal.timeout(180000),
       });
@@ -150,17 +151,26 @@ self.onmessage = async ({ data }: MessageEvent<unknown>) => {
         });
         vm = await sdk.createKernel({
           kernel: module,
-          distro: "/node.erofs",
+          distro: sitePath("/node.erofs"),
           memoryMiB: cmd.memory,
           cpus: cmd.cpus,
           net: backend,
           disks: [
-            {
-              kind: "http",
-              url: new URL("/node-data.img", self.location.origin).href,
-              persist: `${cmd.diskName}-v1`,
-              prefetch: false,
-            },
+            basePath === "/"
+              ? {
+                  kind: "http",
+                  url: new URL(sitePath("/node-data.img"), self.location.origin)
+                    .href,
+                  persist: `${cmd.diskName}-v1`,
+                  prefetch: false,
+                }
+              : {
+                  kind: "data",
+                  template: "bundled",
+                  name: cmd.diskName,
+                  version: "v1",
+                  size: 8 * 1024 ** 3,
+                },
           ],
           log,
         });

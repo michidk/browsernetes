@@ -1,3 +1,4 @@
+import { sitePath, basePath } from "./site-path.ts";
 import { prefetchAssets, scenarioAssets } from "./prefetch.ts";
 import { ScenarioId, scenarios, readScenario } from "./scenarios.ts";
 import { installScenario } from "./scenario-install.ts";
@@ -439,7 +440,9 @@ function render() {
         : linkedRecipe.kind === "podinfo"
           ? "Open Podinfo"
           : "Open Headlamp";
-    open.href = app ? `/apps/${cluster?.session}/${app.id}/` : "#/inspect";
+    open.href = app
+      ? sitePath(`/apps/${cluster?.session}/${app.id}/`)
+      : "#/inspect";
     if (app) {
       open.target = "_blank";
       open.rel = "noopener";
@@ -584,7 +587,7 @@ function render() {
             ? guestbookTargets(cluster).length > 0
             : applicationNodeIndex(cluster, app) >= 0);
         a.className = `app${available ? " available" : ""}`;
-        a.href = `/apps/${cluster?.session ?? "stopped"}/${app.id}/`;
+        a.href = sitePath(`/apps/${cluster?.session ?? "stopped"}/${app.id}/`);
         a.target = "_blank";
         a.rel = "noopener";
         a.setAttribute("aria-disabled", String(!available));
@@ -676,11 +679,14 @@ if (!supported)
   element("support", HTMLDivElement).textContent =
     "This demo needs a secure, cross-origin isolated page and a browser with WebAssembly JSPI. Open it in a current desktop Chrome, Edge or Firefox.";
 async function register() {
-  const registration = await navigator.serviceWorker.register("/sw.js", {
-    scope: "/",
-    type: "module",
-    updateViaCache: "none",
-  });
+  const registration = await navigator.serviceWorker.register(
+    sitePath("/sw.js"),
+    {
+      scope: basePath,
+      type: "module",
+      updateViaCache: "none",
+    },
+  );
   await navigator.serviceWorker.ready;
   if (!navigator.serviceWorker.controller)
     await new Promise<void>((resolve) =>
@@ -724,7 +730,7 @@ navigator.serviceWorker?.addEventListener("message", async (event) => {
   if (socketRequest.success && event.ports[0]) {
     const port = event.ports[0];
     const app = apps.find((a) => a.id === socketRequest.data.service);
-    const prefix = `/apps/${cluster?.session}/headlamp/`;
+    const prefix = sitePath(`/apps/${cluster?.session}/headlamp/`);
     const node =
       cluster && app
         ? cluster.nodes[applicationNodeIndex(cluster, app)]
@@ -757,7 +763,9 @@ navigator.serviceWorker?.addEventListener("message", async (event) => {
           "Rendering requires a running cluster and a GET request",
         );
       const url = new URL(req.data.url, location.origin);
-      if (url.pathname !== `/apps/${cluster.session}/renderer/api/tile`)
+      if (
+        url.pathname !== sitePath(`/apps/${cluster.session}/renderer/api/tile`)
+      )
         throw new Error("Unknown rendering endpoint");
       port.postMessage(
         await routeTile(cluster, `/api/tile${url.search}`, rendererCursor++),
@@ -787,7 +795,7 @@ navigator.serviceWorker?.addEventListener("message", async (event) => {
     const index = applicationNodeIndex(cluster, app);
     const node = cluster.nodes[index];
     if (!node) throw new Error("Node unavailable");
-    const prefix = `/apps/${cluster.session}/${app.id}`;
+    const prefix = sitePath(`/apps/${cluster.session}/${app.id}`);
     const url =
       app.stripPrefix && req.data.url.startsWith(prefix)
         ? req.data.url.slice(prefix.length) || "/"
@@ -821,7 +829,7 @@ navigator.serviceWorker?.addEventListener("message", async (event) => {
           .decode(response.body)
           .replace(
             /<head>/i,
-            '<head><script src="/assets/app-socket.js"></script>',
+            `<head><script src="${sitePath("/assets/app-socket.js")}"></script>`,
           ),
       );
     }
@@ -913,7 +921,7 @@ async function startCluster() {
       void prefetchAssets(scenarioAssets(scenario), {
         active: () => cluster === active,
         fetch: (path) =>
-          fetch(path, {
+          fetch(sitePath(path), {
             priority: "low",
             headers:
               path === "/node.erofs" ? { Range: "bytes=0-262143" } : undefined,

@@ -3,6 +3,7 @@ const Manifest = z.record(z.string(), z.string().regex(/^[0-9a-f]{64}$/));
 /** Cache only build-hashed, public assets. Writable disks never enter this cache. */
 export function assetCache(options: {
   origin: string;
+  basePath?: string;
   storage: {
     open(name: string): Promise<{
       match(key: string): Promise<Response | undefined>;
@@ -28,15 +29,18 @@ export function assetCache(options: {
   ): Promise<Response | undefined> => {
     const url = new URL(request.url);
     const diskAsset =
-      url.pathname.endsWith(".img") || url.pathname === "/node.erofs";
+      url.pathname.endsWith(".img") || url.pathname.endsWith("/node.erofs");
     if (
       url.origin !== options.origin ||
+      !url.pathname.startsWith(options.basePath ?? "/") ||
       request.method !== "GET" ||
       (url.search && !(diskAsset && /^\?kwb=(?:0|[1-9]\d*)$/.test(url.search)))
     )
       return;
     manifest ??= options
-      .fetch(`${options.origin}/asset-manifest.json`, { cache: "no-store" })
+      .fetch(`${options.origin}${options.basePath ?? "/"}asset-manifest.json`, {
+        cache: "no-store",
+      })
       .then(async (r) => {
         if (!r.ok) throw new Error("No asset manifest");
         return Manifest.parse(await r.json());
@@ -45,7 +49,9 @@ export function assetCache(options: {
         manifest = undefined;
         return {};
       });
-    const digest = (await manifest)[url.pathname];
+    const digest = (await manifest)[
+      "/" + url.pathname.slice((options.basePath ?? "/").length)
+    ];
     if (!digest) return;
     // Prepared filesystems use lazy block reads. Cache requested ranges so
     // each root-image read does not materialize the whole k3s binary again.

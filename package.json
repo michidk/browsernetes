@@ -16,7 +16,8 @@
     "check:showcase": "timeout 900 node scripts/check-showcase.mjs",
     "prepare:nodes": "bash scripts/prepare-node.sh",
     "benchmark:startup": "timeout --kill-after=30s 1800 node scripts/benchmark-startup.mjs",
-    "check:runtime": "timeout 180 node scripts/check-runtime.mjs"
+    "check:runtime": "timeout 180 node scripts/check-runtime.mjs",
+    "build:pages": "BROWSER_BASE_PATH=/browsernetes/ bun run build && bun scripts/pack-pages.ts"
   },
   "dependencies": {
     "@xterm/addon-fit": "^0.11.0",

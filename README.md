@@ -288,3 +288,29 @@ in the integration runner and a Wisp relay in the browser.
 See [performance and measurement](docs/performance.md),
 [measured results](docs/performance-results.md),
 [the design](docs/design.md) and [third-party licensing](THIRD_PARTY.md).
+
+## GitHub Pages
+
+The Pages workflow builds the static site for
+`https://michidk.github.io/browsernetes/`. Pull requests and branch pushes build
+and validate the package. A push to `main` deploys it and checks the published
+commit and required assets. GitHub Pages must use GitHub Actions as its source.
+
+Pages cannot hold the prepared disk, which exceeds its size limit even after
+compression. This variant starts each node with an empty private disk and
+imports the bundled application images. Startup is slower than the prepared
+local build. Images remain on the static site; boot does not need a container
+registry relay. Content-addressed gzip blocks provide lazy root reads and keep
+the published package below 998 MB. The service worker verifies each block and
+adds the isolation headers needed by WebAssembly workers.
+
+To package locally after generating the root and image archives:
+
+```sh
+bun run build:pages
+bun scripts/check-pages.ts
+```
+
+The check uses a temporary loopback HTTP server, validates byte ranges and the
+kernel hash, and boots real Linux through the compressed root. It stops the
+server and VM afterward. It does not start the managed development preview.

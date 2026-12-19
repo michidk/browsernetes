@@ -1,5 +1,10 @@
 import { copyRuntimeModules } from "./runtime-assets.ts";
-import { kernelPath, unkernelPath } from "../src/runtime-paths.ts";
+import { dependencies } from "../package.json";
+const basePath = process.env.BROWSER_BASE_PATH ?? "/";
+if (!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(basePath))
+  throw new Error("Invalid base path");
+const unkernelPath = `/vendor/unkernel/${dependencies.unkernel}`;
+const kernelPath = `${unkernelPath}/unkernel.wasm`;
 import { cp, link, mkdir, rm } from "node:fs/promises";
 import { images } from "../src/images.ts";
 for (const path of [
@@ -7,7 +12,7 @@ for (const path of [
   "public/helm-arm64",
   "public/alpine.erofs",
   "public/node.erofs",
-  "public/node-data.img",
+  ...(basePath === "/" ? ["public/node-data.img"] : []),
   ...Object.keys(images).map((name) =>
     name === "guestbook" ? "public/guestbook.tar" : `public/images/${name}.tar`,
   ),
@@ -47,6 +52,7 @@ await cp("public", "dist", {
     !path.endsWith("/kubernetes.wasm"),
 });
 for await (const path of new Bun.Glob("**/*.{tar,img}").scan("public")) {
+  if (basePath !== "/" && path.endsWith(".img")) continue;
   await mkdir(`dist/${path.slice(0, path.lastIndexOf("/") + 1)}`, {
     recursive: true,
   });
@@ -56,6 +62,7 @@ const r = await Bun.build({
   entrypoints: [
     "src/main.ts",
     "src/asset-cache.ts",
+    "src/packed-assets.ts",
     "src/node.worker.ts",
     "src/node-page.ts",
     "src/scale-page.ts",
@@ -66,12 +73,14 @@ const r = await Bun.build({
   sourcemap: "linked",
   naming: "[name].[ext]",
   external: ["/vendor/*"],
+  define: { "process.env.BROWSER_BASE_PATH": JSON.stringify(basePath) },
 });
 const socketBuild = await Bun.build({
   entrypoints: ["src/app-socket.ts"],
   outdir: "dist/assets",
   target: "browser",
   format: "iife",
+  define: { "process.env.BROWSER_BASE_PATH": JSON.stringify(basePath) },
   minify: true,
   naming: "[name].[ext]",
 });
@@ -88,7 +97,7 @@ for (const path of [
   kernelPath.slice(1),
   "alpine.erofs",
   "node.erofs",
-  "node-data.img",
+  ...(basePath === "/" ? ["node-data.img"] : []),
   "k3s-arm64",
   "helm-arm64",
   "guestbook.tar",
@@ -111,3 +120,16 @@ for (const path of [
   assetManifest[`/${path}`] = hash.digest("hex");
 }
 await Bun.write("dist/asset-manifest.json", JSON.stringify(assetManifest));
+
+for (const path of ["index.html", "node.html", "scale.html"]) {
+  const html = await Bun.file(`dist/${path}`).text();
+  await Bun.write(
+    `dist/${path}`,
+    html
+      .replace(/(href|src)="\/(?!\/)/g, `$1="${basePath}`)
+      .replace(
+        "</head>",
+        `<script src="${basePath}isolation.js"></script></head>`,
+      ),
+  );
+}

@@ -1,3 +1,4 @@
+import { sitePath } from "./site-path.ts";
 import { stateMetricsManifest } from "./metrics.ts";
 import { images } from "./images.ts";
 // Workloads use explicit node addresses because the browser transport is TCP-only.
@@ -56,7 +57,7 @@ export function manifests(
 ): string {
   if (!/^[a-zA-Z0-9-]+$/.test(session)) throw new Error("Invalid session");
   const worker = count > 1 ? "worker-1" : "control-1";
-  const prefix = `/apps/${session}`;
+  const prefix = sitePath(`/apps/${session}`);
   const shared = `apiVersion: v1
 kind: Namespace
 metadata:

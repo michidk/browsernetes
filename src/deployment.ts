@@ -1,3 +1,4 @@
+import { sitePath, basePath } from "./site-path.ts";
 import { z } from "zod";
 import { images } from "./images.ts";
 export const Namespace = z
@@ -147,7 +148,7 @@ export function headlampValues(session: string): string {
   if (!/^[0-9a-f-]{36}$/.test(session)) throw new Error("Invalid session");
   return JSON.stringify(
     {
-      basePath: `/apps/${session}/manager`,
+      basePath: sitePath(`/apps/${session}/manager`),
       image: images.headlamp.tag,
     },
     null,

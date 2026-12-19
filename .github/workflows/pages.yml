@@ -1,0 +1,89 @@
+name: Pages
+on:
+  push:
+  pull_request:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: pages-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@v4
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "26"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: guest/demo/go.mod
+          cache-dependency-path: guest/demo/go.sum
+      - run: bun install --frozen-lockfile
+      - run: bun test && bun run check && bun run check:charts
+      - uses: actions/cache@v4
+        id: assets
+        with:
+          path: |
+            public/k3s-arm64
+            public/helm-arm64
+            public/alpine.erofs
+            public/node.erofs
+            public/guestbook.tar
+            public/images
+          key: browsernetes-pages-v1-${{ runner.os }}-${{ hashFiles('bun.lock', 'scripts/artifacts.ts', 'scripts/helm-artifact.ts', 'scripts/images.ts', 'src/images.ts', 'scripts/prepare-pages-root.sh', 'scripts/node-image.Dockerfile', 'guest/demo/**') }}
+      - if: steps.assets.outputs.cache-hit != 'true'
+        run: |
+          bun run artifacts
+          bash scripts/demo-image.sh
+          bun run images
+          bash scripts/prepare-pages-root.sh
+      - run: bun run build:pages
+      - run: bun scripts/check-pages.ts
+      - name: Record published revision
+        run: |
+          bun -e 'await Bun.write("dist/deployment.json", JSON.stringify({ commit: process.env.GITHUB_SHA }))'
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: dist
+  deploy:
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    concurrency:
+      group: github-pages
+      cancel-in-progress: false
+    steps:
+      - uses: actions/configure-pages@v5
+      - id: deployment
+        uses: actions/deploy-pages@v4
+      - name: Verify published revision and assets
+        env:
+          PAGE_URL: ${{ steps.deployment.outputs.page_url }}
+          EXPECTED_SHA: ${{ github.sha }}
+        run: |
+          test "$PAGE_URL" = "https://michidk.github.io/browsernetes/"
+          for _ in $(seq 1 30); do
+            if curl -fsS --max-time 20 "${PAGE_URL}deployment.json?commit=${EXPECTED_SHA}" -o "$RUNNER_TEMP/deployment.json" &&
+              python3 -c 'import json, os, sys; sys.exit(json.load(open(sys.argv[1])).get("commit") != os.environ["EXPECTED_SHA"])' "$RUNNER_TEMP/deployment.json"; then
+              for asset in index.html sw.js isolation.js packed-assets.json assets/main.js assets/packed-assets.js; do
+                curl -fsS --head --max-time 20 "${PAGE_URL}${asset}" -o /dev/null
+              done
+              exit 0
+            fi
+            sleep 5
+          done
+          exit 1

@@ -453,3 +453,37 @@ test("reload waits for an older cache write before replacing it", async () => {
     await Promise.all(tasks);
   }
 });
+
+test("Pages subpaths use the scoped manifest and share disk block ranges", async () => {
+  const urls: string[] = [];
+  const tasks: Promise<void>[] = [];
+  const load = assetCache({
+    origin: "https://demo.test",
+    basePath: "/browsernetes/",
+    storage: memoryCache(),
+    fetch: async (input) => {
+      const request = input instanceof Request ? input : new Request(input);
+      urls.push(request.url);
+      if (request.url.endsWith("asset-manifest.json"))
+        return Response.json({ "/node.erofs": "a".repeat(64) });
+      return new Response("data", {
+        status: 206,
+        headers: { "Content-Range": "bytes 0-3/8" },
+      });
+    },
+  });
+  for (const query of ["?kwb=0", ""]) {
+    const response = await load(
+      new Request(`https://demo.test/browsernetes/node.erofs${query}`, {
+        headers: { Range: "bytes=0-3" },
+      }),
+      (task) => tasks.push(task),
+    );
+    expect(await response?.text()).toBe("data");
+    await Promise.all(tasks);
+  }
+  expect(urls).toEqual([
+    "https://demo.test/browsernetes/asset-manifest.json",
+    "https://demo.test/browsernetes/node.erofs?kwb=0",
+  ]);
+});

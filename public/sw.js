@@ -1,8 +1,21 @@
-import { assetCache } from "/assets/asset-cache.js";
+import { packedAssets } from "./assets/packed-assets.js";
+import { assetCache } from "./assets/asset-cache.js";
+const base = new URL(self.registration.scope);
+const packedFetch = packedAssets({ base, fetch: self.fetch.bind(self) });
+const localPath = (path) => path.startsWith(base.pathname) ? "/" + path.slice(base.pathname.length) : path;
+const sitePath = (path) => base.pathname + path.replace(/^\//, "");
+const isolated = (response) => {
+ const headers = new Headers(response.headers);
+ headers.set("Cross-Origin-Opener-Policy", "same-origin");
+ headers.set("Cross-Origin-Embedder-Policy", "require-corp");
+ headers.set("Cross-Origin-Resource-Policy", "same-origin");
+ return new Response(response.body, {status: response.status, statusText: response.statusText, headers});
+};
 const cachedAsset = assetCache({
   origin: self.location.origin,
+  basePath: base.pathname,
   storage: caches,
-  fetch: self.fetch.bind(self),
+  fetch: packedFetch,
 });
 const owners = new Map();
 const appClients = new Map();
@@ -26,12 +39,12 @@ self.addEventListener("message", (event) => {
       try {
         const source = new URL(event.source.url);
         const target = new URL(event.data.url);
-        const match = /^\/apps\/([^/]+)\/(headlamp)\//.exec(source.pathname);
+        const match = /^\/apps\/([^/]+)\/(headlamp)\//.exec(localPath(source.pathname));
         if (
           !match ||
           target.host !== source.host ||
           !["ws:", "wss:"].includes(target.protocol) ||
-          !target.pathname.startsWith(`/apps/${match[1]}/headlamp/`) ||
+          !target.pathname.startsWith(sitePath(`/apps/${match[1]}/headlamp/`)) ||
           !Array.isArray(event.data.protocols) ||
           !event.data.protocols.every((p) => typeof p === "string")
         )
@@ -64,12 +77,13 @@ self.addEventListener("message", (event) => {
 self.addEventListener("fetch", (event) => {
   const url = new URL(event.request.url);
   if (url.origin !== self.location.origin) return;
-  const ownPath = url.pathname.startsWith("/apps/");
+  const path = localPath(url.pathname);
+  const ownPath = path.startsWith("/apps/");
   const existing = appClients.get(event.clientId);
   if (!ownPath && !existing) {
     if (
       event.request.method === "GET" &&
-      (/^\/(images\/|vendor\/unkernel\/)/.test(url.pathname) ||
+      (/^\/(images\/|vendor\/unkernel\/)/.test(path) ||
         [
           "/kubernetes.wasm",
           "/alpine.erofs",
@@ -78,20 +92,21 @@ self.addEventListener("fetch", (event) => {
           "/k3s-arm64",
           "/helm-arm64",
           "/guestbook.tar",
-        ].includes(url.pathname))
+        ].includes(path))
     )
     {
       const background = [];
       const response = cachedAsset(event.request, (task) => background.push(task))
-        .then((r) => r ?? fetch(event.request));
-      event.respondWith(response);
+        .then((r) => r ?? packedFetch(event.request));
+      event.respondWith(response.then(isolated));
       event.waitUntil(response.then(() => Promise.all(background)).catch(() => {}));
     }
+    else event.respondWith(fetch(event.request).then(isolated));
     return;
   }
   event.respondWith(
     (async () => {
-      const [, , pathSession, pathService] = url.pathname.split("/");
+      const [, , pathSession, pathService] = path.split("/");
       const { session, service } = ownPath
         ? { session: pathSession, service: pathService }
         : existing;
@@ -157,7 +172,7 @@ self.addEventListener("fetch", (event) => {
           location?.startsWith("/") &&
           !location.startsWith("/apps/")
         )
-          headers.set("location", `/apps/${session}/${service}${location}`);
+          headers.set("location", sitePath(`/apps/${session}/${service}${location}`));
         headers.set("Cross-Origin-Resource-Policy", "same-origin");
         headers.set("Cross-Origin-Embedder-Policy", "require-corp");
         headers.set("Cache-Control", "no-store");

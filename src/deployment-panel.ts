@@ -1,3 +1,4 @@
+import { sitePath } from "./site-path.ts";
 import { demoLink, type SharedDemo } from "./recipes.ts";
 import { z } from "zod";
 import type { Cluster } from "./cluster.ts";
@@ -49,7 +50,9 @@ export function deploymentPanel(
         p.labels["app.kubernetes.io/name"] === "browser-headlamp" &&
         p.ready,
     );
-    managerLink.href = `/apps/${cluster?.session ?? "stopped"}/manager/`;
+    managerLink.href = sitePath(
+      `/apps/${cluster?.session ?? "stopped"}/manager/`,
+    );
     managerLink.setAttribute("aria-disabled", String(!up));
     managerLink.tabIndex = up ? 0 : -1;
     managerLink.onclick = (event) => {

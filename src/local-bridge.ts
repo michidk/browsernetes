@@ -186,11 +186,13 @@ export function connectLocalBridge(
   };
 }
 
-export function terminalCommand(origin: string) {
+export function terminalCommand(origin: string, basePath = "/") {
   const url = new URL(origin);
   if (url.origin !== origin || !["https:", "http:"].includes(url.protocol))
     throw new Error("Expected a website origin.");
+  if (!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(basePath))
+    throw new Error("Invalid website base path.");
   const quote = (value: string) => "'" + value.replaceAll("'", "'\\''") + "'";
   const protocol = url.protocol === "https:" ? " --proto '=https'" : "";
-  return `curl -fsS${protocol} ${quote(`${origin}/terminal-bridge.py`)} | python3 -B - ${quote(origin)}`;
+  return `curl -fsS${protocol} ${quote(`${origin}${basePath}terminal-bridge.py`)} | python3 -B - ${quote(origin)}`;
 }

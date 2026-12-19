@@ -1,3 +1,4 @@
+import { sitePath } from "./site-path.ts";
 import type { Cluster } from "./cluster.ts";
 import {
   initializeVotingDatabase,
@@ -61,7 +62,9 @@ export function votingPanel(
       const ready =
         pods.some((p) => p.name === pod && p.ready) &&
         cluster?.views[0]?.phase === "ready";
-      link.href = `/apps/${cluster?.session ?? "stopped"}/${service}/`;
+      link.href = sitePath(
+        `/apps/${cluster?.session ?? "stopped"}/${service}/`,
+      );
       link.setAttribute("aria-disabled", String(!ready));
       link.tabIndex = ready ? 0 : -1;
       link.onclick = (e) => {

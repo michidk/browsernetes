@@ -1,3 +1,4 @@
+import { sitePath } from "./site-path.ts";
 import { WorkerPopupBlockedError } from "./demo-launch.ts";
 /** A Worker endpoint whose VM is owned by another same-origin browser tab. */
 import { Heartbeat } from "./health.ts";
@@ -17,7 +18,10 @@ export class NodeTab implements NodeEndpoint {
   private page: Window;
   constructor(index: number) {
     const nonce = crypto.randomUUID();
-    const page = window.open(`/node.html#${nonce}:${index}`, "_blank");
+    const page = window.open(
+      sitePath(`/node.html#${nonce}:${index}`),
+      "_blank",
+    );
     if (!page) throw new WorkerPopupBlockedError();
     this.page = page;
     const deadline = Date.now() + 30000;

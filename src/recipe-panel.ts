@@ -1,3 +1,4 @@
+import { sitePath } from "./site-path.ts";
 import { forEachConcurrent } from "./concurrency.ts";
 import type { Cluster } from "./cluster.ts";
 import type { DeploymentOperation } from "./deployment.ts";
@@ -93,7 +94,7 @@ export function recipePanel(
         p.ready &&
         cluster.views.some((v) => v.name === p.node && v.phase === "ready"),
     );
-    open.href = `/apps/${cluster?.session ?? "stopped"}/podinfo/`;
+    open.href = sitePath(`/apps/${cluster?.session ?? "stopped"}/podinfo/`);
   };
   select.onchange = () => {
     const preset = presetRecipe(select.value);
@@ -152,7 +153,9 @@ export function recipePanel(
       });
       if (current() !== cluster || task !== generation) return;
       status.textContent = "Installing browser-podinfo 0.1.0 with Helm…";
-      const response = await fetch("/charts/browser-podinfo-0.1.0.tgz");
+      const response = await fetch(
+        sitePath("/charts/browser-podinfo-0.1.0.tgz"),
+      );
       if (!response.ok)
         throw new Error(`Chart download: HTTP ${response.status}`);
       const bytes = new Uint8Array(await response.arrayBuffer());

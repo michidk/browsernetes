@@ -139,7 +139,7 @@ export class GuestWebSocket extends EventTarget {
 }
 
 if (typeof window !== "undefined" && "serviceWorker" in navigator) {
-  const prefix = /^\/apps\/[^/]+\/headlamp(?:\/|$)/.exec(
+  const prefix = /^(?:\/[^/]+)*\/apps\/[^/]+\/headlamp(?:\/|$)/.exec(
     location.pathname,
   )?.[0];
   if (prefix) {

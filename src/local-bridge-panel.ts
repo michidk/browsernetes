@@ -1,3 +1,4 @@
+import { basePath } from "./site-path.ts";
 import type { Cluster } from "./cluster.ts";
 import {
   bridgeAddress,
@@ -17,7 +18,7 @@ export function localBridgePanel(getCluster: () => Cluster | undefined) {
   command.readOnly = true;
   command.rows = 2;
   command.setAttribute("aria-label", "Python terminal bridge command");
-  command.value = terminalCommand(location.origin);
+  command.value = terminalCommand(location.origin, basePath);
   const copy = document.createElement("button");
   copy.type = "button";
   copy.textContent = "Copy connection command";

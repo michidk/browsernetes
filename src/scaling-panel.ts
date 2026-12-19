@@ -1,3 +1,4 @@
+import { sitePath } from "./site-path.ts";
 import type { Cluster } from "./cluster.ts";
 import { rendererManifest, rendererTargets } from "./scaling.ts";
 export function scalingPanel(current: () => Cluster | undefined) {
@@ -31,7 +32,7 @@ export function scalingPanel(current: () => Cluster | undefined) {
         ? `${ready} rendering replica${ready === 1 ? "" : "s"} ready. One replica per worker; extra replicas wait for capacity.`
         : "Independent image tiles, distributed across workers. No database required.");
     status.classList.toggle("error", !!failure);
-    link.href = `/scale.html#${cluster?.session ?? ""}`;
+    link.href = sitePath(`/scale.html#${cluster?.session ?? ""}`);
     link.setAttribute("aria-disabled", String(!ready));
     link.tabIndex = ready ? 0 : -1;
     link.onclick = (event) => {

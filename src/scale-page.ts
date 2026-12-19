@@ -1,3 +1,4 @@
+import { sitePath } from "./site-path.ts";
 export {};
 function element<T extends HTMLElement>(id: string, Type: new () => T): T {
   const result = document.getElementById(id);
@@ -49,7 +50,9 @@ async function lane(controller: AbortController) {
     const began = performance.now();
     try {
       const response = await fetch(
-        `/apps/${session}/renderer/api/tile?seed=${Math.floor(Math.random() * 1000000)}&work=${work.value}`,
+        sitePath(
+          `/apps/${session}/renderer/api/tile?seed=${Math.floor(Math.random() * 1000000)}&work=${work.value}`,
+        ),
         {
           signal: AbortSignal.any([
             controller.signal,

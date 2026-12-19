@@ -1,3 +1,4 @@
+import { sitePath } from "./site-path.ts";
 import { z } from "zod";
 import type { Cluster } from "./cluster.ts";
 import type { BrowserNode, HttpResult } from "./node.ts";
@@ -77,7 +78,10 @@ export function guestbookManifest(
                       value: `postgres://demo:browser-kube@${address}:5432/guestbook?sslmode=disable`,
                     },
                     { name: "HTTP_PORT", value: "8082" },
-                    { name: "BASE_PATH", value: `/apps/${session}/demo` },
+                    {
+                      name: "BASE_PATH",
+                      value: sitePath(`/apps/${session}/demo`),
+                    },
                     {
                       name: "NODE_NAME",
                       valueFrom: { fieldRef: { fieldPath: "spec.nodeName" } },
@@ -89,7 +93,7 @@ export function guestbookManifest(
                   ],
                   readinessProbe: {
                     httpGet: {
-                      path: `/apps/${session}/demo/healthz`,
+                      path: sitePath(`/apps/${session}/demo/healthz`),
                       port: 8082,
                     },
                     timeoutSeconds: 10,
