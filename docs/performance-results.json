@@ -1,0 +1,625 @@
+{
+  "batch": "20261129T130047Z",
+  "reportRuntime": {
+    "nodeBinaryVersion": "v26.12.1",
+    "generator": "Bun 1.4.4",
+    "unkernel": "0.2.0-261127-3b71fa5"
+  },
+  "assetRevisions": {
+    "/kubernetes.wasm": "8e45475666529b0bd91ec4ec71e3120b3045b9a76b93f1bc7032bb6fdbc40d63",
+    "/node.erofs": "eed2b23015fd4dee100418eb780cee2ff6570ac224ea1b05e74a5a21696fa6a5",
+    "/node-data.img": "7ae88325466ac4c53ed452914b0b672cb195fe3d3f02c23bb369d92cc146cdba",
+    "/k3s-arm64": "a779ccf1e5e2e33a62f5a29c2f1c0bbf99431e100579d4c10f0aa0742a6aa84b"
+  },
+  "scope": "One ARM64 VM, 2048 MiB RAM, 2 virtual CPUs; real k3s and Headlamp/Prometheus/Grafana plus kube-state-metrics. Local assets; fresh guest identities and writable state. Excludes internet transfer, browser storage, rendering and multi-tab startup.",
+  "verdict": "faster",
+  "pairedSavingsMilliseconds": {
+    "median": 402256,
+    "min": 366573,
+    "max": 468010,
+    "values": [
+      402256,
+      457656,
+      402098,
+      366573,
+      468010
+    ]
+  },
+  "statisticalTest": {
+    "name": "two-sided exact rank-sum permutation test",
+    "pValue": 0.031746031746031744
+  },
+  "metrics": {
+    "linuxReady": {
+      "before": {
+        "median": 5225,
+        "min": 3131,
+        "max": 5420,
+        "values": [
+          5420,
+          5225,
+          5293,
+          3967,
+          3131
+        ]
+      },
+      "after": {
+        "median": 1588,
+        "min": 1402,
+        "max": 1928,
+        "values": [
+          1457,
+          1928,
+          1588,
+          1402,
+          1671
+        ]
+      },
+      "waitReductionPercent": 69.60765550239233,
+      "speedup": 3.290302267002519
+    },
+    "apiReady": {
+      "before": {
+        "median": 161361,
+        "min": 144771,
+        "max": 220822,
+        "values": [
+          220822,
+          145209,
+          161361,
+          166554,
+          144771
+        ]
+      },
+      "after": {
+        "median": 128869,
+        "min": 126876,
+        "max": 244587,
+        "values": [
+          244587,
+          153063,
+          127817,
+          128869,
+          126876
+        ]
+      },
+      "waitReductionPercent": 20.136216310012955,
+      "speedup": 1.252132010025685
+    },
+    "imagesReady": {
+      "before": {
+        "median": 778593,
+        "min": 675456,
+        "max": 985510,
+        "values": [
+          985510,
+          778593,
+          784538,
+          675456,
+          690907
+        ]
+      },
+      "after": {
+        "median": 315678,
+        "min": 288405,
+        "max": 465375,
+        "values": [
+          465375,
+          338411,
+          315678,
+          298567,
+          288405
+        ]
+      },
+      "waitReductionPercent": 59.45532518273347,
+      "speedup": 2.466415144546025
+    },
+    "applicationReady": {
+      "before": {
+        "median": 1050619,
+        "min": 930712,
+        "max": 1447147,
+        "values": [
+          1447147,
+          1090575,
+          1050619,
+          930712,
+          981595
+        ]
+      },
+      "after": {
+        "median": 632919,
+        "min": 513585,
+        "max": 1044891,
+        "values": [
+          1044891,
+          632919,
+          648521,
+          564139,
+          513585
+        ]
+      },
+      "waitReductionPercent": 39.75751437961811,
+      "speedup": 1.659958067304031
+    },
+    "applicationPreparation": {
+      "before": {
+        "median": 623177,
+        "min": 508902,
+        "max": 764688,
+        "values": [
+          764688,
+          633384,
+          623177,
+          508902,
+          546136
+        ]
+      },
+      "after": {
+        "median": 185348,
+        "min": 161529,
+        "max": 220788,
+        "values": [
+          220788,
+          185348,
+          187861,
+          169698,
+          161529
+        ]
+      },
+      "waitReductionPercent": 70.25756727221962,
+      "speedup": 3.362199753976304
+    }
+  },
+  "processMetrics": {
+    "cpuMilliseconds": {
+      "before": {
+        "median": 1953306.728,
+        "min": 1773036.433,
+        "max": 2342385.94,
+        "values": [
+          2342385.94,
+          2095124.47,
+          1953306.728,
+          1773036.433,
+          1914962.593
+        ]
+      },
+      "after": {
+        "median": 1229035.81,
+        "min": 1030697.633,
+        "max": 1561314.624,
+        "values": [
+          1561314.624,
+          1238029.147,
+          1229035.81,
+          1146260.056,
+          1030697.633
+        ]
+      },
+      "reductionPercent": 37.079220975273266
+    },
+    "peakRssMiB": {
+      "before": {
+        "median": 2598.44140625,
+        "min": 2590.6328125,
+        "max": 2603.4765625,
+        "values": [
+          2590.6328125,
+          2595.65625,
+          2603.4765625,
+          2598.44140625,
+          2599.73828125
+        ]
+      },
+      "after": {
+        "median": 1687.4375,
+        "min": 1672.4375,
+        "max": 1715.93359375,
+        "values": [
+          1687.4375,
+          1697.34375,
+          1715.93359375,
+          1680.02734375,
+          1672.4375
+        ]
+      },
+      "reductionPercent": 35.05962859346273
+    }
+  },
+  "polling": {
+    "inventory": {
+      "before": 7,
+      "after": 3,
+      "reductionPercent": 57.14285714285714,
+      "beforeSamples": [
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "afterSamples": [
+        3,
+        3,
+        3,
+        3,
+        3
+      ]
+    },
+    "readiness": {
+      "before": 7,
+      "after": 1,
+      "reductionPercent": 85.71428571428572,
+      "beforeSamples": [
+        7,
+        7,
+        7,
+        7,
+        7
+      ],
+      "afterSamples": [
+        1,
+        1,
+        1,
+        1,
+        1
+      ]
+    }
+  },
+  "successfulRuns": 10,
+  "measuredFailures": 0,
+  "infrastructureInterruptions": [
+    {
+      "batch": "20261129T130047Z",
+      "variant": "after",
+      "round": "5",
+      "observedAt": "2026-11-29T15:17:06.975888+00:00",
+      "reason": "Workspace runtime restarted; original benchmark and shell processes no longer exist. Run did not reach application health completion.",
+      "times": {
+        "linuxReady": 1549,
+        "apiReady": 220267,
+        "imagesReady": 521745
+      },
+      "log": "after-5-interrupted.log",
+      "countedAsSuccessful": false
+    },
+    {
+      "batch": "20261129T130047Z",
+      "variant": "before",
+      "round": "5",
+      "observedAt": "2026-11-29T15:41:46.619662+00:00",
+      "reason": "Second workspace runtime restart; benchmark process no longer exists. Application readiness was not reached.",
+      "times": {
+        "linuxReady": 3264,
+        "apiReady": 136767,
+        "imagesReady": 706893
+      },
+      "log": "before-5-interrupted.log",
+      "countedAsSuccessful": false
+    }
+  ],
+  "excludedProbeFailures": 5,
+  "rows": [
+    {
+      "variant": "after",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "1",
+      "times": {
+        "linuxReady": 1457,
+        "apiReady": 244587,
+        "headlampApplied": 303564,
+        "prometheusApplied": 366200,
+        "grafanaApplied": 465373,
+        "imagesReady": 465375,
+        "applicationReady": 1044891
+      },
+      "error": null,
+      "load": [
+        26.01,
+        21.74,
+        17.15
+      ],
+      "loadStart": [
+        13.8,
+        12.44,
+        12.15
+      ],
+      "cpu": {
+        "user": 1533632100,
+        "system": 27682524
+      },
+      "peakRssKiB": 1727936,
+      "date": "2026-11-29T13:18:12.721Z"
+    },
+    {
+      "variant": "before",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "1",
+      "times": {
+        "linuxReady": 5420,
+        "apiReady": 220822,
+        "headlampApplied": 374969,
+        "prometheusApplied": 589434,
+        "grafanaApplied": 985508,
+        "imagesReady": 985510,
+        "applicationReady": 1447147
+      },
+      "error": null,
+      "load": [
+        17.13,
+        19.83,
+        20.02
+      ],
+      "loadStart": [
+        26.01,
+        21.74,
+        17.15
+      ],
+      "cpu": {
+        "user": 2292441896,
+        "system": 49944044
+      },
+      "peakRssKiB": 2652808,
+      "date": "2026-11-29T13:42:21.035Z"
+    },
+    {
+      "variant": "after",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "2",
+      "times": {
+        "linuxReady": 1928,
+        "apiReady": 153063,
+        "headlampApplied": 213102,
+        "prometheusApplied": 268442,
+        "grafanaApplied": 338410,
+        "imagesReady": 338411,
+        "applicationReady": 632919
+      },
+      "error": null,
+      "load": [
+        12.16,
+        13.7,
+        16.68
+      ],
+      "loadStart": [
+        17.13,
+        19.83,
+        20.02
+      ],
+      "cpu": {
+        "user": 1216651517,
+        "system": 21377630
+      },
+      "peakRssKiB": 1738080,
+      "date": "2026-11-29T13:52:55.299Z"
+    },
+    {
+      "variant": "before",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "2",
+      "times": {
+        "linuxReady": 5225,
+        "apiReady": 145209,
+        "headlampApplied": 265489,
+        "prometheusApplied": 429860,
+        "grafanaApplied": 778592,
+        "imagesReady": 778593,
+        "applicationReady": 1090575
+      },
+      "error": null,
+      "load": [
+        12.12,
+        13.24,
+        14.12
+      ],
+      "loadStart": [
+        12.16,
+        13.7,
+        16.68
+      ],
+      "cpu": {
+        "user": 2048005136,
+        "system": 47119334
+      },
+      "peakRssKiB": 2657952,
+      "date": "2026-11-29T14:11:06.655Z"
+    },
+    {
+      "variant": "after",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "3",
+      "times": {
+        "linuxReady": 1588,
+        "apiReady": 127817,
+        "headlampApplied": 183000,
+        "prometheusApplied": 250065,
+        "grafanaApplied": 315676,
+        "imagesReady": 315678,
+        "applicationReady": 648521
+      },
+      "error": null,
+      "load": [
+        12.89,
+        12.67,
+        13.31
+      ],
+      "loadStart": [
+        12.12,
+        13.24,
+        14.12
+      ],
+      "cpu": {
+        "user": 1206109956,
+        "system": 22925854
+      },
+      "peakRssKiB": 1757116,
+      "date": "2026-11-29T14:21:56.920Z"
+    },
+    {
+      "variant": "before",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "3",
+      "times": {
+        "linuxReady": 5293,
+        "apiReady": 161361,
+        "headlampApplied": 276383,
+        "prometheusApplied": 414761,
+        "grafanaApplied": 784537,
+        "imagesReady": 784538,
+        "applicationReady": 1050619
+      },
+      "error": null,
+      "load": [
+        12.35,
+        13.4,
+        13.84
+      ],
+      "loadStart": [
+        12.49,
+        12.59,
+        13.28
+      ],
+      "cpu": {
+        "user": 1915648008,
+        "system": 37658720
+      },
+      "peakRssKiB": 2665960,
+      "date": "2026-11-29T14:39:32.348Z"
+    },
+    {
+      "variant": "after",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "4",
+      "times": {
+        "linuxReady": 1402,
+        "apiReady": 128869,
+        "headlampApplied": 178210,
+        "prometheusApplied": 240132,
+        "grafanaApplied": 298566,
+        "imagesReady": 298567,
+        "applicationReady": 564139
+      },
+      "error": null,
+      "load": [
+        8.48,
+        10.84,
+        12.32
+      ],
+      "loadStart": [
+        12.35,
+        13.4,
+        13.84
+      ],
+      "cpu": {
+        "user": 1128067053,
+        "system": 18193003
+      },
+      "peakRssKiB": 1720348,
+      "date": "2026-11-29T14:48:58.521Z"
+    },
+    {
+      "variant": "before",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "4",
+      "times": {
+        "linuxReady": 3967,
+        "apiReady": 166554,
+        "headlampApplied": 276759,
+        "prometheusApplied": 412737,
+        "grafanaApplied": 675455,
+        "imagesReady": 675456,
+        "applicationReady": 930712
+      },
+      "error": null,
+      "load": [
+        16.74,
+        13.92,
+        12.74
+      ],
+      "loadStart": [
+        8.48,
+        10.84,
+        12.32
+      ],
+      "cpu": {
+        "user": 1737662302,
+        "system": 35374131
+      },
+      "peakRssKiB": 2660804,
+      "date": "2026-11-29T15:04:29.933Z"
+    },
+    {
+      "variant": "after",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "5",
+      "times": {
+        "linuxReady": 1671,
+        "apiReady": 126876,
+        "headlampApplied": 174909,
+        "prometheusApplied": 231592,
+        "grafanaApplied": 288403,
+        "imagesReady": 288405,
+        "applicationReady": 513585
+      },
+      "error": null,
+      "load": [
+        14.09,
+        15.86,
+        16.41
+      ],
+      "loadStart": [
+        15.37,
+        19.71,
+        17.47
+      ],
+      "cpu": {
+        "user": 1015970931,
+        "system": 14726702
+      },
+      "peakRssKiB": 1712576,
+      "date": "2026-11-29T15:25:41.264Z"
+    },
+    {
+      "variant": "before",
+      "workload": "single",
+      "batch": "20261129T130047Z",
+      "round": "5",
+      "times": {
+        "linuxReady": 3131,
+        "apiReady": 144771,
+        "headlampApplied": 268766,
+        "prometheusApplied": 405559,
+        "grafanaApplied": 690905,
+        "imagesReady": 690907,
+        "applicationReady": 981595
+      },
+      "error": null,
+      "load": [
+        9.49,
+        11.22,
+        12.54
+      ],
+      "loadStart": [
+        8.84,
+        12.38,
+        14.69
+      ],
+      "cpu": {
+        "user": 1879185505,
+        "system": 35777088
+      },
+      "peakRssKiB": 2662132,
+      "date": "2026-11-29T15:58:08.855Z"
+    }
+  ]
+}

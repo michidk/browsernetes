@@ -1,0 +1,6 @@
+apiVersion: v2
+name: browser-headlamp
+description: Headlamp configured for Browser Kube's TCP-only node network.
+type: application
+version: 0.1.0
+appVersion: 0.39.0

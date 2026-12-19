@@ -1,0 +1,2 @@
+replicaCount: 1
+image: ghcr.io/stefanprodan/podinfo:6.17.0

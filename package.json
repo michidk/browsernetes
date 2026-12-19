@@ -1,0 +1,35 @@
+{
+  "name": "browsernetes",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "bun scripts/serve.ts",
+    "build": "bun run kernel && bun scripts/build.ts",
+    "check": "tsc --noEmit",
+    "check:charts": "bun scripts/check-charts.ts",
+    "test": "bun test",
+    "artifacts": "bun scripts/artifacts.ts",
+    "kernel": "node scripts/bundle-kernel.mjs",
+    "integration": "timeout 1800 node scripts/integration.mjs",
+    "image": "bash scripts/demo-image.sh",
+    "images": "bun scripts/images.ts",
+    "check:showcase": "timeout 900 node scripts/check-showcase.mjs",
+    "prepare:nodes": "bash scripts/prepare-node.sh",
+    "benchmark:startup": "timeout --kill-after=30s 1800 node scripts/benchmark-startup.mjs",
+    "check:runtime": "timeout 180 node scripts/check-runtime.mjs"
+  },
+  "dependencies": {
+    "@xterm/addon-fit": "^0.11.0",
+    "@xterm/addon-search": "^0.16.0",
+    "@xterm/addon-web-links": "^0.12.0",
+    "@xterm/xterm": "^6.0.0",
+    "tough-cookie": "6.0.0",
+    "unkernel": "0.3.0-261211-8c60aa6",
+    "zod": "4.3.6"
+  },
+  "devDependencies": {
+    "@types/bun": "latest",
+    "prettier": "^3.10.1",
+    "typescript": "^5.9.3"
+  }
+}

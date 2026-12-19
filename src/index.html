@@ -1,0 +1,727 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="theme-color" content="#eaf2fc" />
+    <title>Browsernetes</title>
+    <link rel="stylesheet" href="/xterm.css" />
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body class="playground">
+    <a id="skip-workspace" class="skip-link" href="#welcome"
+      >Skip to workspace</a
+    >
+    <header class="app-header">
+      <a class="brand" href="#/cluster" aria-label="Browsernetes home"
+        ><svg viewBox="0 0 36 36" width="34" height="34" aria-hidden="true">
+          <path d="M18 2 32 10v16L18 34 4 26V10Z" fill="#1964bb" />
+          <path
+            d="m18 9 8 5v9l-8 5-8-5v-9Z"
+            fill="none"
+            stroke="white"
+            stroke-width="2"
+          />
+          <path
+            d="m10 14 8 5 8-5m-8 5v9"
+            fill="none"
+            stroke="white"
+            stroke-width="2"
+          /></svg
+        ><span>Browsernetes</span></a
+      >
+      <div class="runtime">
+        <span class="status-dot" id="global-dot"></span
+        ><span id="global-status">Cluster stopped</span
+        ><span id="elapsed">Not started</span>
+      </div>
+      <button id="about" class="quiet">How it works</button>
+    </header>
+    <main id="welcome" class="welcome" aria-labelledby="welcome-heading">
+      <div class="welcome-intro">
+        <h1 id="welcome-heading">Run Kubernetes<br />in your browser.</h1>
+        <p class="welcome-tagline">One tab. One node.</p>
+      </div>
+      <section class="example-list" aria-label="Choose an example">
+        <button class="example-choice" data-scenario="single">
+          <span class="example-nodes" aria-hidden="true"><i></i></span>
+          <span class="example-copy"
+            ><strong>Single node</strong
+            ><span>Inspect nodes, pods and metrics.</span
+            ><small>1 node · Headlamp, Prometheus & Grafana</small></span
+          >
+          <span class="example-action"
+            >Start cluster <span aria-hidden="true">→</span></span
+          >
+        </button>
+        <button class="example-choice" data-scenario="guestbook">
+          <span class="example-nodes" aria-hidden="true"
+            ><i></i><i></i><i></i
+          ></span>
+          <span class="example-copy"
+            ><strong>Shared guestbook</strong
+            ><span>Two replicas share a PostgreSQL database.</span
+            ><small>3 nodes · Guestbook + observability</small></span
+          >
+          <span class="example-action"
+            >Start guestbook <span aria-hidden="true">→</span></span
+          >
+        </button>
+        <button class="example-choice" data-scenario="voting">
+          <span class="example-nodes" aria-hidden="true"
+            ><i></i><i></i><i></i><i></i><i></i
+          ></span>
+          <span class="example-copy"
+            ><strong>Distributed voting app</strong
+            ><span>Redis queues votes for workers to store in PostgreSQL.</span
+            ><small
+              >5 nodes · Docker Example Voting App + observability</small
+            ></span
+          >
+          <span class="example-action"
+            >Start voting app <span aria-hidden="true">→</span></span
+          >
+        </button>
+      </section>
+      <div class="scratch-choice">
+        <div>
+          <h2>Start from scratch</h2>
+          <p>One node with no example apps installed.</p>
+        </div>
+        <button class="secondary" data-scenario="scratch">
+          Start empty cluster <span aria-hidden="true">→</span>
+        </button>
+      </div>
+      <p id="welcome-support" role="status" class="hint">
+        Examples include Headlamp, Prometheus and Grafana. First boot takes a
+        few minutes.
+      </p>
+      <p class="welcome-footnote">
+        Each node uses a separate tab and 2 GiB of guest RAM by default.
+      </p>
+    </main>
+    <div class="app-shell" hidden>
+      <aside class="navigation">
+        <nav aria-label="Workspace">
+          <a href="#/cluster" data-view="cluster" aria-current="page"
+            ><span>Cluster</span
+            ><small id="nav-nodes">One tab per node</small></a
+          >
+          <a href="#/experiments" data-view="experiments"
+            ><span>Experiments</span><small>Replicas & failover</small></a
+          >
+          <a href="#/deploy" data-view="deploy"
+            ><span>Deploy</span><small>Images, YAML & Helm</small></a
+          >
+          <a href="#/inspect" data-view="inspect"
+            ><span>Inspect</span><small>Pods & Services</small></a
+          >
+          <a href="#/activity" data-view="activity"
+            ><span>Activity</span><small>Events & logs</small></a
+          >
+        </nav>
+      </aside>
+      <main id="workspace-main" tabindex="-1">
+        <section
+          id="view-cluster"
+          data-panel="cluster"
+          aria-labelledby="cluster-heading"
+        >
+          <div class="view-heading">
+            <div>
+              <h1 id="cluster-heading">Your control plane</h1>
+              <p>
+                This tab runs the control plane. Keep it open while using the
+                cluster.
+              </p>
+            </div>
+            <button id="add-worker" class="secondary" disabled>
+              Add worker tab
+            </button>
+          </div>
+          <section
+            id="demo-launch"
+            class="demo-launch"
+            aria-labelledby="demo-launch-title"
+            hidden
+          >
+            <h2 id="demo-launch-title">Your demo is starting</h2>
+            <p id="demo-launch-status" role="status"></p>
+            <ol
+              id="demo-launch-steps"
+              class="launch-steps"
+              aria-label="Demo setup progress"
+            ></ol>
+            <p id="demo-launch-guidance" class="launch-guidance"></p>
+            <div class="launch-actions">
+              <button id="demo-launch-worker" class="primary" hidden>
+                Open worker tab to continue
+              </button>
+              <a id="demo-launch-open" class="primary" hidden
+                >Open application</a
+              >
+
+              <a href="#/activity">View startup logs</a>
+              <button id="demo-launch-reset" class="quiet">
+                Reset cluster
+              </button>
+            </div>
+          </section>
+          <div class="cluster-layout">
+            <div class="cluster-canvas">
+              <div class="canvas-heading">
+                <h2>Your cluster</h2>
+                <span id="cluster-summary">Start with a control plane</span>
+              </div>
+              <div
+                id="topology"
+                class="topology"
+                aria-label="Cluster nodes"
+              ></div>
+              <div class="map-caption">
+                <span class="connection-key"></span>Worker tabs connect through
+                this control plane.
+              </div>
+            </div>
+            <aside class="next-steps">
+              <h2>Actions</h2>
+              <p id="next-step">
+                Start your control plane. Then add a worker in a new tab.
+              </p>
+              <a class="text-link" href="#/deploy">Deploy a workload →</a>
+              <a class="text-link" href="#/experiments"
+                >View experiments <span aria-hidden="true">→</span></a
+              >
+            </aside>
+          </div>
+          <section class="cluster-apps">
+            <h2>Applications & dashboards</h2>
+            <div id="apps" class="app-grid"></div>
+          </section>
+          <section class="cluster-controls" aria-label="Cluster setup">
+            <div class="start-actions">
+              <button id="start" class="primary">Start cluster</button
+              ><button id="stop" class="quiet danger" disabled>
+                Reset cluster
+              </button>
+            </div>
+            <details class="cluster-settings">
+              <summary>
+                Node settings <span>2 GiB · 2 CPU threads by default</span>
+              </summary>
+              <div class="settings-grid">
+                <label for="memory"
+                  >Memory per node<select id="memory">
+                    <option value="2048">2 GiB</option>
+                    <option value="3072">3 GiB</option>
+                    <option value="1536">1.5 GiB · light workloads</option>
+                  </select></label
+                ><label for="cpus"
+                  >CPU threads per node<select id="cpus">
+                    <option value="1">1 thread</option>
+                    <option value="2" selected>2 threads</option>
+                  </select></label
+                ><label for="relay"
+                  >Internet relay<input
+                    id="relay"
+                    type="url"
+                    value="wss://wisp.mercurywork.shop/"
+                /></label>
+              </div>
+              <p id="budget" class="hint"></p>
+              <div id="wake-lock" class="wake-settings"></div>
+              <p class="hint">
+                Reset deletes the cluster and its data. Closing a worker tab
+                stops that node.
+              </p>
+            </details>
+            <div id="support" role="status"></div>
+          </section>
+        </section>
+        <section
+          id="view-experiments"
+          data-panel="experiments"
+          aria-labelledby="experiments-heading"
+          hidden
+        >
+          <div class="view-heading">
+            <div>
+              <h1 id="experiments-heading">Experiments</h1>
+              <p>Test pod placement, scaling and worker failure.</p>
+            </div>
+          </div>
+          <section class="starter-stack">
+            <div>
+              <h2>Starter apps</h2>
+              <p>
+                Install the guestbook and PostgreSQL, plus Headlamp, Prometheus
+                and Grafana.
+              </p>
+              <p id="app-status" class="hint">
+                Start your cluster first. The starter apps are optional.
+              </p>
+            </div>
+            <button id="deploy" class="primary" disabled>
+              Install starter apps
+            </button>
+          </section>
+
+          <div class="section-intro">
+            <h2>Try an experiment</h2>
+            <p>
+              Guestbook and voting use PostgreSQL. Each experiment runs one
+              replica per worker.
+            </p>
+          </div>
+          <details class="experiment" open>
+            <summary>
+              <span>Shared guestbook</span
+              ><small>Replicas, placement & a shared database</small>
+            </summary>
+            <form id="guestbook-form" class="application-form">
+              <h3>Shared guestbook</h3>
+              <p class="hint">
+                One replica per worker, one shared PostgreSQL database. Refresh
+                the guestbook to see which node answers.
+              </p>
+              <div class="traffic-controls">
+                <label
+                  >Replicas<input
+                    id="guestbook-replicas"
+                    type="number"
+                    min="0"
+                    max="5"
+                    value="2"
+                    required /></label
+                ><button id="guestbook-deploy" class="secondary" disabled>
+                  Deploy guestbook replicas
+                </button>
+              </div>
+              <p id="guestbook-status" class="hint" role="status"></p>
+            </form>
+          </details>
+          <details class="experiment">
+            <summary>
+              <span>Voting app</span
+              ><small>A queue, workers & PostgreSQL</small>
+            </summary>
+            <form id="voting-form" class="application-form">
+              <h3>Example Voting App</h3>
+              <p class="hint">
+                Docker's Example Voting App uses Redis, processing workers and
+                the starter PostgreSQL database.
+              </p>
+              <div class="traffic-controls">
+                <label
+                  >Voting workers<input
+                    id="voting-replicas"
+                    type="number"
+                    min="0"
+                    max="5"
+                    value="2"
+                    required
+                /></label>
+                <button id="voting-install" class="secondary" disabled>
+                  Deploy voting app
+                </button>
+                <button
+                  id="voting-batch"
+                  class="secondary"
+                  type="button"
+                  disabled
+                >
+                  Queue 100 votes
+                </button>
+                <button
+                  id="voting-manifest"
+                  class="secondary"
+                  type="button"
+                  disabled
+                >
+                  View manifest
+                </button>
+              </div>
+              <div class="traffic-controls">
+                <a
+                  id="voting-open"
+                  class="quiet"
+                  href="#"
+                  target="_blank"
+                  rel="noopener"
+                  aria-disabled="true"
+                  >Open voting</a
+                >
+                <a
+                  id="voting-results"
+                  class="quiet"
+                  href="#"
+                  target="_blank"
+                  rel="noopener"
+                  aria-disabled="true"
+                  >Open results</a
+                >
+                <a
+                  class="quiet"
+                  href="https://github.com/dockersamples/example-voting-app"
+                  target="_blank"
+                  rel="noopener"
+                  >Source</a
+                >
+              </div>
+              <p id="voting-status" class="hint" role="status"></p>
+            </form>
+          </details>
+          <details class="experiment">
+            <summary>
+              <span>Tile renderer</span
+              ><small>Stateless scaling & live traffic</small>
+            </summary>
+            <form id="scaling-form" class="application-form">
+              <h3>Scaling &amp; failover</h3>
+              <p class="hint">
+                Render independent image tiles across workers. Add a worker tab,
+                then close it while traffic runs.
+              </p>
+              <div class="traffic-controls">
+                <label
+                  >Rendering replicas<input
+                    id="scale-replicas"
+                    type="number"
+                    min="0"
+                    max="5"
+                    value="2"
+                    required /></label
+                ><button id="scale-apply" class="secondary" disabled>
+                  Apply replicas</button
+                ><a
+                  id="scale-open"
+                  class="quiet"
+                  href="/scale.html"
+                  target="_blank"
+                  rel="noopener"
+                  aria-disabled="true"
+                  >Open live traffic</a
+                >
+              </div>
+              <p id="scale-status" class="hint" role="status"></p>
+            </form>
+          </details>
+        </section>
+        <section
+          id="view-deploy"
+          data-panel="deploy"
+          aria-labelledby="deploy-heading"
+          hidden
+        >
+          <div class="view-heading">
+            <div>
+              <h1 id="deploy-heading">Deploy</h1>
+              <p id="deploy-intro">
+                Use a container image, a Kubernetes manifest or a Helm chart.
+              </p>
+            </div>
+          </div>
+          <details id="demo-options" class="demo-options" open>
+            <summary>Choose a demo or deploy your own workload</summary>
+            <section class="experience-panel">
+              <h2>Try a Helm demo</h2>
+              <p class="hint">
+                Choose a recipe for this cluster, or create a link that starts a
+                fresh demo.
+              </p>
+              <div id="recipes" class="recipe-controls"></div>
+            </section>
+            <div class="deploy-layout">
+              <form id="application-form" class="application-form">
+                <h2>Deploy an image</h2>
+                <p class="hint">
+                  Run a linux/arm64 container on a node of your choice.
+                </p>
+                <div class="application-fields">
+                  <label
+                    >Docker image<input
+                      id="application-image"
+                      placeholder="nginx:alpine"
+                      required
+                  /></label>
+                  <label>Node<select id="application-node"></select></label>
+                  <label
+                    >HTTP port<input
+                      id="application-port"
+                      type="number"
+                      min="1"
+                      max="65535"
+                      placeholder="80"
+                  /></label>
+                </div>
+                <details>
+                  <summary>Configuration</summary>
+                  <label for="application-command"
+                    >Command, as a JSON array</label
+                  ><input
+                    id="application-command"
+                    placeholder='["sh", "-c", "sleep 3600"]'
+                  />
+                  <label for="application-env"
+                    >Environment, one KEY=value per line</label
+                  ><textarea id="application-env" rows="3"></textarea>
+                  <label for="application-archive"
+                    >Image archive, optional</label
+                  ><input id="application-archive" type="file" accept=".tar" />
+                  <p class="hint">
+                    Use a linux/arm64 image. Upload a docker save archive to
+                    skip registry downloads.
+                  </p>
+                </details>
+                <button id="application-submit" class="secondary" disabled>
+                  Deploy image
+                </button>
+                <p id="application-status" class="hint" role="status"></p>
+              </form>
+              <details class="deployment-panel">
+                <summary>Manifests &amp; Helm</summary>
+                <label
+                  >Namespace, optional<input
+                    id="deploy-namespace"
+                    placeholder="default"
+                /></label>
+                <details open>
+                  <summary>Apply manifest</summary>
+                  <label for="manifest-file">Upload YAML or JSON</label
+                  ><input
+                    id="manifest-file"
+                    type="file"
+                    accept=".yaml,.yml,.json"
+                  />
+                  <label for="manifest-input">Manifest</label
+                  ><textarea
+                    id="manifest-input"
+                    rows="8"
+                    spellcheck="false"
+                    placeholder="apiVersion: v1&#10;kind: ConfigMap&#10;metadata:&#10;  name: example&#10;data:&#10;  message: hello"
+                  ></textarea>
+                  <div class="traffic-controls">
+                    <button id="manifest-validate" class="secondary" disabled>
+                      Validate</button
+                    ><button id="manifest-apply" class="primary" disabled>
+                      Apply manifest
+                    </button>
+                  </div>
+                </details>
+                <details>
+                  <summary>Install Helm chart</summary>
+                  <div class="chart-fields">
+                    <label
+                      >Source<select id="helm-source">
+                        <option value="repository">Chart repository</option>
+                        <option value="oci">OCI registry</option>
+                        <option value="archive">Upload chart</option>
+                      </select></label
+                    >
+                    <label
+                      >Release<input id="helm-release" placeholder="my-release"
+                    /></label>
+                    <label id="helm-repo-field"
+                      >Repository URL<input
+                        id="helm-repository"
+                        placeholder="https://example.org/charts"
+                    /></label>
+                    <label id="helm-chart-field"
+                      >Chart<input id="helm-chart" placeholder="chart-name"
+                    /></label>
+                    <label id="helm-version-field"
+                      >Version, optional<input
+                        id="helm-version"
+                        placeholder="1.2.3"
+                    /></label>
+                    <label id="helm-archive-field" hidden
+                      >Chart archive<input
+                        id="helm-archive"
+                        type="file"
+                        accept=".tgz,.tar.gz"
+                    /></label>
+                  </div>
+                  <label for="helm-values">Values YAML, optional</label
+                  ><textarea
+                    id="helm-values"
+                    rows="5"
+                    spellcheck="false"
+                    placeholder="replicaCount: 2"
+                  ></textarea>
+                  <div class="traffic-controls">
+                    <button id="helm-template" class="secondary" disabled>
+                      Preview templates</button
+                    ><button id="helm-install" class="primary" disabled>
+                      Install / upgrade</button
+                    ><button id="helm-list" class="quiet" disabled>
+                      List releases
+                    </button>
+                  </div>
+                </details>
+                <div class="manager-example">
+                  <h3>In-cluster management UI</h3>
+                  <p class="hint">
+                    Install a separate Headlamp instance with Helm support in
+                    the browser-system namespace.
+                  </p>
+                  <div class="traffic-controls">
+                    <button id="manager-install" class="secondary" disabled>
+                      Install Headlamp</button
+                    ><a
+                      id="manager-open"
+                      href="#"
+                      target="_blank"
+                      rel="noopener"
+                      aria-disabled="true"
+                      >Open Headlamp</a
+                    >
+                  </div>
+                </div>
+                <p class="hint">
+                  Charts must fit this cluster's arm64 images, node networking
+                  and storage. Repository downloads use the internet relay.
+                </p>
+                <button id="helm-share" class="secondary" type="button">
+                  Create chart demo link
+                </button>
+                <input
+                  id="helm-shared-link"
+                  aria-label="Shared chart URL"
+                  readonly
+                  hidden
+                />
+                <p class="hint">
+                  Links include values. Exclude passwords and tokens.
+                </p>
+                <p id="deploy-status" class="hint" role="status"></p>
+                <pre id="deploy-output" class="deployment-output"></pre>
+              </details>
+            </div>
+          </details>
+        </section>
+        <section
+          id="view-inspect"
+          data-panel="inspect"
+          aria-labelledby="inspect-heading"
+          hidden
+        >
+          <div class="view-heading">
+            <div>
+              <h1 id="inspect-heading">Inspect</h1>
+              <p>View resources and the nodes running their pods.</p>
+            </div>
+            <button id="refresh" class="secondary" disabled>Refresh</button>
+          </div>
+          <section class="experience-panel">
+            <h2>Resource relationships</h2>
+            <p class="hint">
+              Ownership, Service selectors and pod placement from Kubernetes.
+              These are not network connections.
+            </p>
+            <label
+              >Namespace
+              <select id="resource-namespace">
+                <option value="">All namespaces</option>
+              </select></label
+            >
+            <div id="resource-graph"></div>
+          </section>
+          <section class="resources">
+            <div class="panel-heading">
+              <h2>Pods</h2>
+              <span id="pod-summary">No workloads yet</span>
+            </div>
+            <div id="workloads">
+              <p class="empty">
+                Deploy an experiment or your own workload to see its pods here.
+              </p>
+            </div>
+            <details class="deployment-panel">
+              <summary>
+                Connect your terminal
+                <span class="hint">Python 3 · no package installation</span>
+              </summary>
+              <div id="local-bridge"></div>
+            </details>
+          </section>
+          <section class="experience-panel">
+            <h2>Service routes</h2>
+            <p class="hint">
+              Selectors show which pods belong to a Service. Application HTTP
+              requests route locally through this tab; ClusterIP and cluster DNS
+              are not available.
+            </p>
+            <div id="services" class="service-routes"></div>
+            <h3>Requests by node</h3>
+            <ul id="request-routing" aria-label="Requests by node"></ul>
+          </section>
+        </section>
+        <section
+          id="view-activity"
+          data-panel="activity"
+          aria-labelledby="activity-heading"
+          hidden
+        >
+          <div class="view-heading">
+            <div>
+              <h1 id="activity-heading">Activity</h1>
+              <p>Node events and startup logs.</p>
+            </div>
+          </div>
+          <section class="activity-panel">
+            <h2>Cluster activity</h2>
+            <p id="activity-empty" class="hint">
+              Start the cluster to begin recording events.
+            </p>
+            <ol id="activity" aria-label="Cluster activity"></ol>
+          </section>
+          <details class="logs">
+            <summary>
+              Startup & runtime logs <span id="log-count">0 entries</span>
+            </summary>
+            <pre id="log-output" aria-live="off"></pre>
+            <button id="download-log" class="quiet">Download log</button>
+          </details>
+        </section>
+        <details id="terminal-dock" class="terminal-dock">
+          <summary>
+            <span>Terminal</span
+            ><span id="terminal-note">kubectl & node shells</span
+            ><span class="terminal-toggle">Open / close</span>
+          </summary>
+          <div class="panel-heading">
+            <div
+              class="tabs"
+              id="terminal-tabs"
+              role="tablist"
+              aria-label="kubectl and node terminals"
+            ></div>
+          </div>
+          <div id="terminal"></div>
+        </details>
+        <footer>
+          <span>linux/arm64 · k3s</span>
+        </footer>
+      </main>
+    </div>
+    <dialog id="about-dialog">
+      <h2>How it works</h2>
+      <p>
+        Each node runs Linux and k3s in a WebAssembly worker. Added nodes run in
+        separate tabs and connect automatically. Internet traffic uses the
+        selected relay.
+      </p>
+      <p>
+        Applications use the node network. Headlamp supports live pod logs.
+        Cluster DNS, overlay networking and WebSockets in other applications are
+        not available.
+      </p>
+      <p>
+        The first run downloads about 500 MiB of demo images. Startup takes
+        several minutes. The default node reserves 2 GiB of guest memory.
+      </p>
+      <form method="dialog"><button class="primary">Close</button></form>
+    </dialog>
+    <script type="module" src="/assets/main.js"></script>
+  </body>
+</html>

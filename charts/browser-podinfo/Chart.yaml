@@ -1,0 +1,6 @@
+apiVersion: v2
+name: browser-podinfo
+description: Podinfo adapted for Browser Kube host networking
+version: 0.1.0
+appVersion: 6.17.0
+type: application

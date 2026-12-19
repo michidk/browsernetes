@@ -1,0 +1,70 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Distributed renderer · Browsernetes</title>
+    <link rel="stylesheet" href="/style.css" />
+  </head>
+  <body>
+    <main class="render-demo">
+      <a href="/" target="_blank" rel="noopener">Browsernetes</a>
+      <h1>Distributed tile renderer</h1>
+      <p>
+        Every tile is independent. Add replicas for capacity, then close a
+        worker tab while requests continue.
+      </p>
+      <form id="traffic-form" class="traffic-controls">
+        <label
+          >Concurrent requests<input
+            id="traffic-concurrency"
+            type="number"
+            value="2"
+            min="1"
+            max="8"
+            required /></label
+        ><label
+          >Iterations per pixel<input
+            id="traffic-work"
+            type="number"
+            value="128"
+            min="16"
+            max="512"
+            required /></label
+        ><button id="traffic-start" class="primary">Start traffic</button
+        ><button id="traffic-stop" class="secondary" type="button" disabled>
+          Stop traffic
+        </button>
+      </form>
+      <p id="traffic-status" role="status">
+        Keep the cluster control panel open. Deploy rendering replicas there
+        first.
+      </p>
+      <div class="render-stats">
+        <article>
+          <strong id="traffic-completed">0</strong><span>tiles completed</span>
+        </article>
+        <article>
+          <strong id="traffic-rate">0</strong><span>tiles / second</span>
+        </article>
+        <article>
+          <strong id="traffic-latency">0</strong><span>mean request ms</span>
+        </article>
+        <article>
+          <strong id="traffic-errors">0</strong><span>failed requests</span>
+        </article>
+        <article>
+          <strong id="traffic-retries">0</strong><span>replica retries</span>
+        </article>
+      </div>
+      <div id="render-workers" class="render-workers"></div>
+      <div id="tile-grid" class="tile-grid" aria-label="Rendered tiles"></div>
+      <p class="hint">
+        Timings include browser routing and CPU emulation. Adding tabs shares
+        this computer's CPU and memory. Kubernetes recovery takes time; healthy
+        replicas can serve requests during recovery.
+      </p>
+    </main>
+    <script type="module" src="/assets/scale-page.js"></script>
+  </body>
+</html>

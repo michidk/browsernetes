@@ -1,0 +1,11 @@
+{
+  "type": "object",
+  "properties": {
+    "replicaCount": { "type": "integer", "minimum": 1, "maximum": 6 },
+    "image": {
+      "type": "string",
+      "const": "ghcr.io/stefanprodan/podinfo:6.17.0"
+    }
+  },
+  "required": ["replicaCount", "image"]
+}

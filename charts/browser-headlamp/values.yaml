@@ -1,0 +1,2 @@
+image: ghcr.io/headlamp-k8s/headlamp:v0.39.0
+basePath: /apps/example/manager

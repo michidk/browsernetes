@@ -1,0 +1,128 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <title>Worker · Browsernetes</title>
+    <link rel="stylesheet" href="/style.css" />
+    <link rel="stylesheet" href="/xterm.css" />
+  </head>
+  <body>
+    <header class="app-header">
+      <span class="brand"
+        >Browsernetes <span class="header-note">/ Worker workspace</span></span
+      >
+      <button id="open-control" class="quiet" style="margin-left: auto">
+        Cluster control panel ↗
+      </button>
+    </header>
+    <main class="node-shell">
+      <div class="node-header">
+        <div>
+          <h1>Worker</h1>
+          <p id="node-status" class="node-status" role="status">
+            Connecting to the cluster…
+          </p>
+        </div>
+        <p id="node-freshness" class="freshness">
+          Waiting for the first Kubernetes update…
+        </p>
+      </div>
+      <dl class="node-facts">
+        <div>
+          <dt>Configured memory</dt>
+          <dd>
+            <span id="node-memory">—</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Configured CPU threads</dt>
+          <dd>
+            <span id="node-cpus">—</span>
+          </dd>
+        </div>
+        <div>
+          <dt>Kubernetes</dt>
+          <dd id="node-ready">Not reported yet</dd>
+        </div>
+        <div>
+          <dt>Node address</dt>
+          <dd id="node-address">—</dd>
+        </div>
+      </dl>
+      <div class="node-workspace">
+        <div class="node-primary">
+          <section class="panel">
+            <div class="panel-heading">
+              <h2>Pods on this node</h2>
+              <span id="node-pod-count">Waiting for Kubernetes</span>
+            </div>
+            <div class="node-pod-table">
+              <table>
+                <thead>
+                  <tr>
+                    <th>Pod / namespace</th>
+                    <th>Status</th>
+                    <th>Restarts</th>
+                    <th>Container images</th>
+                  </tr>
+                </thead>
+                <tbody id="node-pods">
+                  <tr>
+                    <td colspan="4" class="node-empty">
+                      Assigned pods will appear after this worker joins
+                      Kubernetes.
+                    </td>
+                  </tr>
+                </tbody>
+              </table>
+            </div>
+          </section>
+          <section class="terminal-pane node-terminal">
+            <div class="panel-heading">
+              <h2>Node terminal</h2>
+              <span>Linux shell · containerd runtime</span>
+            </div>
+            <div id="terminal"></div>
+          </section>
+        </div>
+        <aside class="node-sidebar">
+          <section>
+            <h2>Environment</h2>
+            <dl>
+              <dt>Operating system</dt>
+              <dd id="node-os">Waiting for Kubernetes…</dd>
+              <dt>Kernel</dt>
+              <dd id="node-kernel">—</dd>
+              <dt>Kubelet</dt>
+              <dd id="node-kubelet">—</dd>
+              <dt>Container runtime</dt>
+              <dd id="node-runtime">—</dd>
+            </dl>
+          </section>
+          <section>
+            <h2>Containers</h2>
+            <p class="hint">Inspect containers in the shell:</p>
+            <code>k3s crictl ps</code>
+            <p class="hint">
+              Closing this tab stops the node. To move its pods first, use
+              Drain &amp; remove in the control panel.
+            </p>
+            <p class="hint">
+Keep the control-plane tab open to maintain node connections.
+            </p>
+            <div id="wake-lock" class="wake-settings"></div>
+          </section>
+          <section>
+            <h2>Node activity</h2>
+            <ul id="node-events" class="node-events">
+              <li>No node events yet.</li>
+            </ul>
+          </section>
+        </aside>
+      </div>
+
+    </main>
+    <script type="module" src="/assets/node-page.js"></script>
+  </body>
+</html>
