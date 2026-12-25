@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import { packedAssets } from "../src/packed-assets.ts";
-import { dependencies } from "../package.json";
+import { runtimeVersion } from "../src/runtime-version.ts";
 const root = new URL("../dist/", import.meta.url);
 const basePath = "/browsernetes/";
 const network = async (input: RequestInfo | URL): Promise<Response> => {
@@ -37,7 +37,7 @@ try {
   const manifest = JSON.parse(
     await readFile(new URL("asset-manifest.json", root), "utf8"),
   );
-  const kernel = `/vendor/unkernel/${dependencies.unkernel}/unkernel.wasm`;
+  const kernel = `/vendor/unkernel/${runtimeVersion}/unkernel.wasm`;
   if (
     createHash("sha256")
       .update(await readFile(new URL(kernel.slice(1), root)))

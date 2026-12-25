@@ -167,3 +167,96 @@ test("observability overlaps joins and database preparation starts before the la
   expect(joins).toBe(2);
   expect(steps).not.toContain("deploy");
 });
+
+test("one click per missing tab resumes setup without duplicating joining workers", async () => {
+  const views = [ready];
+  let reserved = 0,
+    opened = 0,
+    deployed = 0;
+  const launch = new DemoLaunch(5, {
+    async addWorker() {
+      if (!reserved) throw new WorkerPopupBlockedError();
+      reserved--;
+      views.push(ready);
+    },
+    async deploy() {
+      deployed++;
+    },
+    changed() {},
+  });
+  launch.advance(views);
+  await settling();
+  expect(launch.state).toBe("blocked");
+  for (let worker = 1; worker <= 4; worker++) {
+    // The click reserves exactly one popup before automatic joins resume.
+    reserved++;
+    opened++;
+    launch.resume();
+    launch.advance(views);
+    await settling();
+    launch.advance(views);
+    await settling();
+    expect(views.length).toBe(worker + 1);
+    expect(reserved).toBe(0);
+  }
+  expect(opened).toBe(4);
+  expect(deployed).toBe(1);
+  expect(launch.state).toBe("complete");
+});
+test("resuming never interrupts an active join or restarts cancelled setup", async () => {
+  const joined = Promise.withResolvers<void>();
+  const launch = new DemoLaunch(2, {
+    addWorker: () => joined.promise,
+    async deploy() {},
+    changed() {},
+  });
+  launch.advance([ready]);
+  launch.resume();
+  expect(launch.state).toBe("adding");
+  launch.cancel();
+  launch.resume();
+  joined.resolve();
+  await settling();
+  expect(launch.state).toBe("cancelled");
+});
+
+test("a tab opened during another join resumes after the pending popup failure settles", async () => {
+  const views = [ready];
+  const joined = Promise.withResolvers<void>();
+  let calls = 0,
+    reserved = 0,
+    deployed = 0;
+  const launch = new DemoLaunch(3, {
+    async addWorker() {
+      calls++;
+      if (calls === 1) {
+        views.push({ phase: "joining", detail: "" });
+        await joined.promise;
+        views[1] = ready;
+      } else {
+        if (!reserved) throw new WorkerPopupBlockedError();
+        reserved--;
+        views.push(ready);
+      }
+    },
+    async deploy() {
+      deployed++;
+    },
+    changed() {
+      // Match rendering: queued tabs unblock automatic setup after a failure.
+      if (reserved) launch.resume();
+      launch.advance(views);
+    },
+  });
+  launch.advance(views);
+  expect(launch.state).toBe("adding");
+  reserved++;
+  launch.resume();
+  joined.resolve();
+  await settling();
+  await settling();
+  expect(reserved).toBe(0);
+  expect(views.length).toBe(3);
+  expect(launch.state).toBe("complete");
+  expect(deployed).toBe(1);
+});

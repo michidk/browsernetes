@@ -268,7 +268,12 @@ try {
           data.items.map((p) => [
             p.metadata.name,
             p.status.phase,
-            p.status.containerStatuses?.map((c) => c.state),
+            p.status.containerStatuses?.map((c) => ({
+              state: c.state,
+              ready: c.ready,
+              restarts: c.restartCount,
+            })),
+            p.status.conditions?.filter((c) => c.type === "Ready"),
           ]),
         ),
       );

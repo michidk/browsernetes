@@ -1,0 +1,570 @@
+diff --git a/dist/_chunks/core.mjs b/dist/_chunks/core.mjs
+index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e3718282d8be 100644
+--- a/dist/_chunks/core.mjs
++++ b/dist/_chunks/core.mjs
+@@ -8808,6 +8808,17 @@ var FlushTracker = class {
+ const BLOCK$1 = 4096;
+ const ZERO_BLOCK = /* @__PURE__ */ new Uint8Array(0);
+ const ZERO = ZERO_BLOCK;
++// Upstream e4ac8d8e09: preserve subclass read overrides when using direct views.
++function readBase(base, off, len, views) {
++	if (base.readInto) {
++		for (let o = base; o; o = Object.getPrototypeOf(o)) {
++			if (Object.hasOwn(o, "readInto")) return base.readInto(off, views);
++			if (Object.hasOwn(o, "read")) break;
++		}
++	}
++	const r = base.read(off, len);
++	return r instanceof Promise ? r.then((buf) => scatter(views, buf)) : scatter(views, r);
++}
+ var ZeroBase = class {
+ 	size;
+ 	zero = true;
+@@ -8818,6 +8829,9 @@ var ZeroBase = class {
+ 	read(_off, len) {
+ 		return new Uint8Array(len);
+ 	}
++	readInto(_off, views) {
++		for (const v of views) v.fill(0);
++	}
+ };
+ var SparseBase = class SparseBase {
+ 	size;
+@@ -8934,8 +8948,20 @@ var CowDisk = class CowDisk {
+ 		return n;
+ 	}
+ 	read(off, views) {
+-		const len = views.reduce((n, v) => n + v.length, 0);
++		let len = 0;
++		for (const v of views) len += v.length;
++		if (!len) return;
+ 		const b0 = Math.floor(off / BLOCK$1), b1 = Math.floor((off + len - 1) / BLOCK$1);
++		let allBase = true;
++		if (this.mem.size || this.ahead.size || this.stored.size) {
++			for (let b = b0; b <= b1; b++) {
++				if (this.mem.has(b) || this.ahead.has(b) || this.stored.has(b)) {
++					allBase = false;
++					break;
++				}
++			}
++		}
++		if (allBase) return readBase(this.base, off, len, views);
+ 		const out = new Uint8Array(len);
+ 		const fromStore = [], fromBase = [];
+ 		for (let b = b0; b <= b1; b++) {
+@@ -9719,9 +9745,7 @@ var BaseDisk = class {
+ 		return this.base.stats;
+ 	}
+ 	read(off, views) {
+-		const len = views.reduce((n, v) => n + v.length, 0);
+-		const r = this.base.read(off, len);
+-		return r instanceof Promise ? r.then((buf) => scatter(views, buf)) : scatter(views, r);
++		return readBase(this.base, off, views.reduce((n, v) => n + v.length, 0), views);
+ 	}
+ 	write() {
+ 		throw new Error("read-only disk");
+@@ -13647,6 +13671,9 @@ function signalReason(signal) {
+ }
+ async function fetchOver(connect, input, init) {
+ 	const streaming = init?.body != null && !knownLength(init.body);
++	const ownStream = !("body" in Request.prototype) && init?.body instanceof ReadableStream ? init.body : null;
++	if (ownStream?.locked) throw new TypeError("fetchOver: the body stream is locked");
++	if (ownStream) init = { ...init, body: EMPTY };
+ 	const req = new Request(input, streaming && !("duplex" in init) ? {
+ 		...init,
+ 		duplex: "half"
+@@ -13658,10 +13685,13 @@ async function fetchOver(connect, input, init) {
+ 	const signal = req.signal;
+ 	if (signal.aborted) throw signalReason(signal);
+ 	let bodyBytes = null;
+-	let bodyStream = null;
++	let bodyStream = ownStream;
+ 	if (req.body) {
+ 		if (streaming) bodyStream = req.body;
+ 		else bodyBytes = new Uint8Array(await req.arrayBuffer());
++	} else if (req.body === undefined && !ownStream) {
++		const bytes = new Uint8Array(await req.arrayBuffer());
++		if (bytes.length) bodyBytes = bytes;
+ 	}
+ 	let head = `${method} ${url.pathname}${url.search} HTTP/1.1\r\nHost: ${req.headers.get("host") ?? url.host}\r\n`;
+ 	for (const [name, value] of req.headers) {
+@@ -19658,6 +19688,8 @@ var TcpConn = class {
+ 				this.handle.end();
+ 			}
+ 			needAck = true;
++		} else if (seqLt(seq, this.rcvNxt)) {
++			needAck = true;
+ 		}
+ 		const before = this.sndNxt;
+ 		this.flush();
+@@ -20262,6 +20294,7 @@ var NetStack = class {
+ 	}
+ };
+ const BLOCK = 4096;
++const IO_BATCH = 512 * 1024;
+ const OPFS_EXTENT = 8388608;
+ const SLOT = 4096;
+ const MAGIC = "KWOPFSH1";
+@@ -20319,17 +20352,190 @@ function decodeHeader(bytes) {
+ 	return a ?? b;
+ }
+ function readAll(f, buf, at) {
+-	let n = 0;
+-	while (n < buf.length) {
+-		const k = f.read(buf.subarray(n), { at: at + n });
+-		if (k <= 0) break;
+-		n += k;
+-	}
+-	return n;
++    let n = 0;
++    while (n < buf.length) {
++        const k = f.read(n ? buf.subarray(n) : buf, { at: at + n });
++        if (k <= 0)
++            break;
++        n += k;
++    }
++    return n;
+ }
+ const extentName = (x) => `e${x}`;
+ const isInUse = (e) => e?.name === "DiskInUseError";
+ var OpfsDisk = class OpfsDisk {
++#transfer(off, views, write) {
++        const single = views.length === 1 ? views[0] : undefined;
++        const x = Math.floor(off / this.extent), at = off - x * this.extent;
++        if (single && single.length <= this.extent - at) {
++            if (!single.length)
++                return;
++            // Small I/O often has a single segment. Warm handles can use its original
++            // view directly, without allocating span state or copying the data.
++            if (!this.#tails.has(x)) {
++                const f = this.#open.get(x);
++                if (f) {
++                    this.#open.delete(x);
++                    this.#open.set(x, f);
++                    try {
++                        if (write)
++                            this.#put(f, x, single, at);
++                        else
++                            this.#readInto(f, single, at);
++                    }
++                    catch (e) {
++                        if (write)
++                            this.#fail(e);
++                        throw e;
++                    }
++                    return;
++                }
++                if (!write && !this.#present.has(x)) {
++                    single.fill(0);
++                    return;
++                }
++            }
++        }
++        let waits;
++        const submit = (x, at, parts, len) => {
++            const r = this.#transferSpan(x, at, parts, len, write);
++            if (r instanceof Promise)
++                (waits ??= []).push(r);
++        };
++        try {
++            if (single && single.length <= this.extent - at) {
++                submit(x, at, views, single.length);
++            }
++            else {
++                let start = off, pos = off, parts = [];
++                const send = () => {
++                    const x = Math.floor(start / this.extent);
++                    submit(x, start - x * this.extent, parts, pos - start);
++                    start = pos;
++                    parts = [];
++                };
++                for (const v of views) {
++                    for (let p = 0; p < v.length;) {
++                        const len = Math.min(v.length - p, IO_BATCH - (pos - start), this.extent - pos % this.extent);
++                        parts.push(len === v.length ? v : v.subarray(p, p + len));
++                        pos += len;
++                        p += len;
++                        if (pos - start === IO_BATCH || pos % this.extent === 0)
++                            send();
++                    }
++                }
++                if (parts.length)
++                    send();
++            }
++        }
++        catch (e) {
++            if (!waits) {
++                if (write)
++                    this.#fail(e);
++                throw e;
++            }
++            waits.push(Promise.reject(e));
++        }
++        if (!waits)
++            return;
++        this.stats.waits++;
++        // Do not release guest pages while another submitted piece may still access them.
++        return Promise.allSettled(waits).then((results) => {
++            for (const result of results)
++                if (result.status === "rejected") {
++                    if (write)
++                        this.#fail(result.reason);
++                    throw result.reason;
++                }
++        });
++    }
++
++#transferSpan(x, at, views, len, write) {
++        const single = views.length === 1 ? views[0] : undefined;
++        const gather = (buffer) => {
++            let p = 0;
++            for (const v of views) {
++                buffer.set(v, p);
++                p += v.length;
++            }
++            return buffer;
++        };
++        const scratch = () => (this.#scratch ??= new Uint8Array(IO_BATCH)).subarray(0, len);
++        // Write data must survive any wait, including a wait behind an earlier read.
++        const saved = write && !this.#ready(x, true)
++            ? single?.slice() ?? gather(new Uint8Array(len)) : undefined;
++        const run = (f) => {
++            if (write)
++                this.#put(f, x, saved ?? single ?? gather(scratch()), at);
++            else if (single)
++                this.#readInto(f, single, at);
++            else if (!f)
++                for (const v of views)
++                    v.fill(0);
++            else {
++                const ahead = this.#sequentialRead(f, x, at, len);
++                const data = ahead ?? scratch();
++                if (!ahead)
++                    this.#readInto(f, data, at);
++                let p = 0;
++                for (const v of views) {
++                    v.set(data.subarray(p, p + v.length));
++                    p += v.length;
++                }
++            }
++        };
++        return this.#serial(x, () => {
++            const f = this.#file(x, write);
++            return f instanceof Promise ? f.then(run) : run(f);
++        });
++    }
++
++#sequentialRead(f, x, at, len) {
++        if (len < 64 * 1024 || len >= IO_BATCH)
++            return;
++        const sequential = x === this.#readAheadExtent && at === this.#readAheadNext;
++        this.#readAheadNext = at + len;
++        if (x === this.#readAheadExtent && at >= this.#readAheadStart && at + len <= this.#readAheadEnd)
++            return this.#readAhead.subarray(at - this.#readAheadStart, at - this.#readAheadStart + len);
++        this.#readAheadExtent = x;
++        this.#readAheadEnd = -1;
++        const size = Math.min(IO_BATCH, (this.#sizes.get(x) ?? 0) - at);
++        if (!sequential || size <= len)
++            return;
++        const buf = this.#readAhead ??= new Uint8Array(IO_BATCH);
++        try {
++            this.#readInto(f, buf.subarray(0, size), at);
++        }
++        catch {
++            return; // retry only the requested range, not the speculative read
++        }
++        this.#readAheadStart = at;
++        this.#readAheadEnd = at + size;
++        return buf.subarray(0, len);
++    }
++
++#readInto(f, data, at) {
++        const start = performance.now();
++        const n = f ? readAll(f, data, at) : 0;
++        if (f)
++            this.stats.fileReads++;
++        this.stats.readMs += performance.now() - start;
++        if (n < data.length)
++            data.fill(0, n);
++    }
++
++#readAheadStart = -1;
++
++#readAheadEnd = -1;
++
++#readAheadNext = -1;
++
++#readAheadExtent = -1;
++
++#readAhead;
++
++#scratch;
++
+ 	name;
+ 	dir;
+ 	size = 0;
+@@ -20341,20 +20547,7 @@ var OpfsDisk = class OpfsDisk {
+ 	extent;
+ 	maxOpen;
+ 	flushes = new FlushTracker();
+-	stats = {
+-		reads: 0,
+-		writes: 0,
+-		flushes: 0,
+-		extentFlushes: 0,
+-		waits: 0,
+-		opens: 0,
+-		creates: 0,
+-		deletes: 0,
+-		evictions: 0,
+-		zeroBytes: 0,
+-		headerWrites: 0,
+-		errors: 0
+-	};
++	stats = { reads: 0, writes: 0, fileReads: 0, fileWrites: 0, readMs: 0, writeMs: 0, flushMs: 0, flushes: 0, extentFlushes: 0, waits: 0, opens: 0, creates: 0, deletes: 0, evictions: 0, zeroBytes: 0, headerWrites: 0, errors: 0 };
+ 	notice;
+ 	seeded = false;
+ 	detached = false;
+@@ -20445,19 +20638,16 @@ var OpfsDisk = class OpfsDisk {
+ 		return this.storedBytes;
+ 	}
+ 	#writeHeader(h) {
+-		const meta = this.#meta;
+-		if (!meta) throw new Error(`${this.name}: closed`);
+-		const next = {
+-			v: 1,
+-			...h,
+-			seq: (this.header?.seq ?? 0) + 1,
+-			updated: Date.now()
+-		};
+-		meta.write(encodeHeaderSlot(next), { at: (next.seq & 1) * SLOT });
+-		meta.flush();
+-		this.stats.headerWrites++;
+-		this.header = next;
+-	}
++        const meta = this.#meta;
++        if (!meta)
++            throw new Error(`${this.name}: closed`);
++        const next = { v: 1, ...h, seq: (this.header?.seq ?? 0) + 1, updated: Date.now() };
++        if (meta.write(encodeHeaderSlot(next), { at: (next.seq & 1) * SLOT }) !== SLOT)
++            throw new Error(`${this.name}: short header write`);
++        meta.flush();
++        this.stats.headerWrites++;
++        this.header = next;
++    }
+ 	#check() {
+ 		if (this.detached) throw new Error(`${this.name}: detached`);
+ 		if (!this.complete) throw new Error(`${this.name}: not formatted`);
+@@ -20562,11 +20752,20 @@ var OpfsDisk = class OpfsDisk {
+ 		return out;
+ 	}
+ 	#put(f, x, data, at) {
+-		const n = f.write(data, { at });
+-		if (n !== data.length) throw new Error(`${this.name}: short write to extent ${x} (${n} of ${data.length} bytes)`);
+-		if (at + n > (this.#sizes.get(x) ?? 0)) this.#sizes.set(x, at + n);
+-		this.#dirty.add(x);
+-	}
++        if (this.#readAheadExtent === x && at < this.#readAheadEnd && at + data.length > this.#readAheadStart)
++            this.#readAheadEnd = -1;
++        const start = performance.now();
++        const n = f.write(data, { at });
++        this.stats.fileWrites++;
++        this.stats.writeMs += performance.now() - start;
++        if (n > 0) {
++            if (at + n > (this.#sizes.get(x) ?? 0))
++                this.#sizes.set(x, at + n);
++            this.#dirty.add(x);
++        }
++        if (n !== data.length)
++            throw new Error(`${this.name}: short write to extent ${x} (${n} of ${data.length} bytes)`);
++    }
+ 	#zeroIn(f, x, at, n) {
+ 		const end = Math.min(at + n, f.getSize());
+ 		for (let p = at; p < end; p += ZEROS.length) {
+@@ -20576,96 +20775,65 @@ var OpfsDisk = class OpfsDisk {
+ 		}
+ 	}
+ 	async #drop(x) {
+-		if (!this.#present.has(x)) return;
+-		const f = this.#open.get(x);
+-		if (f) {
+-			this.#open.delete(x);
+-			try {
+-				f.close();
+-			} catch {}
+-		}
+-		this.#dirty.delete(x);
+-		await this.dir.remove(extentName(x));
+-		this.#present.delete(x);
+-		this.#sizes.delete(x);
+-		this.stats.deletes++;
+-	}
++        if (this.#readAheadExtent === x)
++            this.#readAheadEnd = -1;
++        if (!this.#present.has(x))
++            return;
++        const f = this.#open.get(x);
++        if (f) {
++            this.#open.delete(x);
++            try {
++                f.close();
++            }
++            catch { }
++        }
++        this.#dirty.delete(x);
++        await this.dir.remove(extentName(x));
++        this.#present.delete(x);
++        this.#sizes.delete(x);
++        this.stats.deletes++;
++    }
+ 	async #idle() {
+ 		while (this.#tails.size) await Promise.all(this.#tails.values());
+ 	}
+ 	#flushDirty() {
+-		for (const x of [...this.#dirty]) {
+-			this.#open.get(x)?.flush();
+-			this.stats.extentFlushes++;
+-			this.#dirty.delete(x);
+-		}
+-	}
++        for (const x of [...this.#dirty]) {
++            const start = performance.now();
++            this.#open.get(x)?.flush();
++            this.stats.flushMs += performance.now() - start;
++            this.stats.extentFlushes++;
++            this.#dirty.delete(x);
++        }
++    }
+ 	#closeExtents() {
+-		for (const f of this.#open.values()) try {
+-			f.close();
+-		} catch {}
+-		this.#open.clear();
+-	}
++        this.#readAheadEnd = -1;
++        this.#readAheadNext = -1;
++        this.#readAhead = undefined;
++        for (const f of this.#open.values()) {
++            try {
++                f.close();
++            }
++            catch { }
++        }
++        this.#open.clear();
++    }
+ 	read(off, views) {
+-		this.#check();
+-		this.stats.reads++;
+-		let waits = null;
+-		let o = off;
+-		for (const v of views) {
+-			for (const [x, at, s, e] of this.#pieces(o, v.length)) {
+-				const sub = v.subarray(s, e);
+-				const run = (f) => {
+-					const n = f ? readAll(f, sub, at) : 0;
+-					if (n < sub.length) sub.fill(0, n);
+-				};
+-				const r = this.#serial(x, () => {
+-					const f = this.#file(x, false);
+-					return f instanceof Promise ? f.then(run) : run(f);
+-				});
+-				if (r instanceof Promise) (waits ??= []).push(r);
+-			}
+-			o += v.length;
+-		}
+-		if (!waits) return;
+-		this.stats.waits++;
+-		return Promise.all(waits).then(noop);
+-	}
++        this.#check();
++        this.stats.reads++;
++        return this.#transfer(off, views, false);
++    }
+ 	write(off, views) {
+-		this.#check();
+-		try {
+-			this.#touch();
+-		} catch (e) {
+-			this.#fail(e);
+-			throw e;
+-		}
+-		this.stats.writes++;
+-		let waits = null;
+-		let o = off;
+-		for (const v of views) {
+-			for (const [x, at, s, e] of this.#pieces(o, v.length)) {
+-				const data = this.#ready(x, true) ? v.subarray(s, e) : v.slice(s, e);
+-				const run = (f) => this.#put(f, x, data, at);
+-				let r;
+-				try {
+-					r = this.#serial(x, () => {
+-						const f = this.#file(x, true);
+-						return f instanceof Promise ? f.then(run) : run(f);
+-					});
+-				} catch (err) {
+-					this.#fail(err);
+-					throw err;
+-				}
+-				if (r instanceof Promise) (waits ??= []).push(r.catch((err) => {
+-					this.#fail(err);
+-					throw err;
+-				}));
+-			}
+-			o += v.length;
+-		}
+-		if (!waits) return;
+-		this.stats.waits++;
+-		return Promise.all(waits);
+-	}
++        this.#check();
++        try {
++            this.#touch();
++        }
++        catch (e) {
++            this.#fail(e);
++            throw e;
++        }
++        this.stats.writes++;
++        return this.#transfer(off, views, true);
++    }
+ 	discard(off, len) {
+ 		return this.writeZeroes(off, len);
+ 	}
+diff --git a/dist/_chunks/index.d.mts b/dist/_chunks/index.d.mts
+index dd085ad09733ddaf0a78fbfff00cf552ae870ff0..49b3633b0eb5d16cb6442fba6a3030f2cb723f08 100644
+--- a/dist/_chunks/index.d.mts
++++ b/dist/_chunks/index.d.mts
+@@ -496,6 +496,7 @@ export interface DiskBase {
+   /** Block indices with content, ascending (SparseBase; used by exportParts). */
+   keys?(): number[];
+   read(off: number, len: number): MaybePromise<Uint8Array>;
++  readInto?(off: number, views: Uint8Array[]): MaybePromise<void>;
+ }
+ /** What OverlayStore.open() found. */
+ export interface StoreIndex {
+@@ -6308,6 +6309,11 @@ export interface OpfsFormat {
+ export interface OpfsDiskStats {
+   reads: number;
+   writes: number;
++  fileReads: number;
++  fileWrites: number;
++  readMs: number;
++  writeMs: number;
++  flushMs: number;
+   flushes: number;
+   /** flush() calls on extent files (by guest flushes, seals and closes of written handles). */
+   extentFlushes: number;
+diff --git a/dist/_chunks/node.mjs b/dist/_chunks/node.mjs
+index 2aaa455d543d5b0b44b3c93207e8db5ec22f3670..ac2a6e1c8e236edfdbb54280ce0f4d5185d07cce 100644
+--- a/dist/_chunks/node.mjs
++++ b/dist/_chunks/node.mjs
+@@ -418,6 +418,9 @@ var FileBase = class {
+ 		readAt(this.fd, buf, off);
+ 		return buf;
+ 	}
++	readInto(off, views) {
++		readFd(this.fd, off, views);
++	}
+ 	close() {
+ 		fs.closeSync(this.fd);
+ 	}

@@ -124,3 +124,8 @@ Pages packages content-addressed gzip blocks and empty private data disks becaus
 the prepared disk exceeds its site limit. Keep the 998 MB package check and run
 `bun scripts/check-pages.ts` after a Pages build. The managed preview remains
 stopped unless the user asks to start it.
+
+The published unkernel SDK has selective upstream JavaScript backports in
+`patches/`, installed through Bun's patchedDependencies. Preserve the matching
+kernel. When changing those patches, bump `src/runtime-version.ts` so browser
+SDK URLs change too; use that version in builds and Pages checks.

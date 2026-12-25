@@ -1,9 +1,9 @@
 import { copyRuntimeModules } from "./runtime-assets.ts";
-import { dependencies } from "../package.json";
+import { runtimeVersion } from "../src/runtime-version.ts";
 const basePath = process.env.BROWSER_BASE_PATH ?? "/";
 if (!/^\/(?:[a-zA-Z0-9_-]+\/)*$/.test(basePath))
   throw new Error("Invalid base path");
-const unkernelPath = `/vendor/unkernel/${dependencies.unkernel}`;
+const unkernelPath = `/vendor/unkernel/${runtimeVersion}`;
 const kernelPath = `${unkernelPath}/unkernel.wasm`;
 import { cp, link, mkdir, rm } from "node:fs/promises";
 import { images } from "../src/images.ts";

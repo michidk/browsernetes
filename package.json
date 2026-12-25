@@ -32,5 +32,8 @@
     "@types/bun": "latest",
     "prettier": "^3.10.1",
     "typescript": "^5.9.3"
+  },
+  "patchedDependencies": {
+    "unkernel@0.3.0-261211-8c60aa6": "patches/unkernel@0.3.0-261211-8c60aa6.patch"
   }
 }

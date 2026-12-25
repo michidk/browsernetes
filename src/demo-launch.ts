@@ -75,6 +75,9 @@ export class DemoLaunch {
       void this.addWorkers(Math.min(2, this.nodes - ready));
     else this.message = `Waiting for nodes… ${ready} / ${this.nodes} ready.`;
   }
+  resume() {
+    if (this.state === "blocked") this.state = "waiting";
+  }
   addWorker() {
     if (!["waiting", "blocked"].includes(this.state)) return Promise.resolve();
     return this.addWorkers(1);

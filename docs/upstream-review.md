@@ -1,5 +1,49 @@
 # Upstream runtime updates
 
+## December 25 backports
+
+Browsernetes uses the published `unkernel@0.3.0-261211-8c60aa6` SDK and matching
+SMP kernel with a Bun package patch containing these upstream changes:
+
+- `294f21348e`: OPFS gathers fragmented writes and scatters reads in bounded
+  512 KiB spans, reuses a sequential read window, and invalidates it on writes
+  and discard. Short writes remain dirty and failed requests wait for sibling
+  transfers before releasing guest buffers. The backport is available for
+  explicit OPFS disks; existing Browsernetes nodes still use IndexedDB.
+- `e4ac8d8e09`: base disk reads avoid the intermediate copy in CowDisk when the
+  requested blocks have no overlay changes. ZeroBase fills caller views directly;
+  FileBase reads into them. Read-only base disks use the same path. Subclasses
+  overriding only `read()` retain their behavior.
+- `6e96290737`: HTTP request bodies are sent when Firefox's Request implementation
+  has no `body` getter, including explicitly supplied streams.
+- `b078c0f825`: TCP responds to keepalive and zero-window probes without answering
+  ordinary ACKs, which would otherwise cause an ACK loop.
+
+The patch is applied by `bun install --frozen-lockfile`, in local development and
+CI. The browser runtime URL has a Browsernetes revision suffix so previously
+cached SDK modules cannot hide the backports. The kernel binary is unchanged.
+
+These are selective JavaScript backports, not an upgrade to upstream main.
+The newer JIT and scheduler changes require building and checking a new matching
+kernel/SDK release; they are not included. The prepared HTTP disk keeps its existing
+IndexedDB overlay; the Pages data-disk configuration also remains on IndexedDB. Upstream's split
+HTTP images do not replace our content-addressed gzip block transport, which
+already fits static Pages hosting. No startup speedup percentage is claimed.
+
+Verification passed 102 tests (425 Bun expectations), TypeScript, chart checks,
+formatting, the ordinary build and the Pages build. One- and two-CPU Linux checks
+covered cgroups, real CPU counts, k3s, mounted files and PTYs. Pages checks passed
+packed byte ranges and a real Linux boot through the HTTP root. The built browser
+SDK imported successfully and matched the patched installed module by SHA-256;
+the kernel hash remained unchanged. The Pages package was 912,271,987 bytes.
+
+The prepared two-node integration passed with separate writable overlays, both
+nodes Ready, six Ready pods, PostgreSQL writes/reads and HTTP 200 from Headlamp,
+Prometheus and Grafana. An initial run was stopped while awaiting readiness; the
+rerun's expanded diagnostics identified Grafana's first-start database migrations
+and completed successfully. Both VMs stopped. No browser UI check or new startup
+speed benchmark was run; the managed preview was not started.
+
 ## December 17 update
 
 Browsernetes now pins `unkernel@0.3.0-261211-8c60aa6`, source commit

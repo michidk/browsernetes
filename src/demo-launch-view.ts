@@ -3,6 +3,7 @@ export function launchPresentation(
   launch: Pick<DemoLaunch, "state" | "message" | "nodes">,
   views: { phase: string; detail: string }[],
   applicationReady: boolean,
+  openedTabs = views.filter((view) => view.phase !== "removed").length,
 ) {
   const controlReady = views[0]?.phase === "ready";
   const ready = views.filter((v) => v.phase === "ready").length;
@@ -11,6 +12,9 @@ export function launchPresentation(
   const complete = launch.state === "complete" && applicationReady;
   const failed = launch.state === "failed";
   const blocked = launch.state === "blocked";
+  const missingTabs = Math.max(0, launch.nodes - openedTabs);
+  const needsWorkerTabs =
+    missingTabs > 0 && ["waiting", "adding", "blocked"].includes(launch.state);
   const state = (done: boolean, active: boolean) =>
     done ? "done" : active ? "active" : "waiting";
   const steps = [
@@ -31,7 +35,7 @@ export function launchPresentation(
         workersReady >= workers,
         !!controlReady && workersReady < workers,
       ),
-      text: blocked
+      text: needsWorkerTabs
         ? "Your click is needed"
         : `${workersReady} / ${workers} ready`,
     });
@@ -67,10 +71,12 @@ export function launchPresentation(
               : !controlReady
                 ? views[0]?.detail || "Starting the control plane…"
                 : `Connecting worker tabs. ${ready} / ${launch.nodes} nodes ready.`,
+    needsWorkerTabs,
+    workerButtonText: `Add worker tab (${missingTabs} remaining)`,
     guidance: failed
       ? "View startup logs for details, or reset the cluster to stop this attempt."
-      : blocked
-        ? "Click the button below. The worker will join and setup will continue automatically. Your browser may ask again for the next worker."
+      : needsWorkerTabs
+        ? `Click Add worker tab once for each remaining worker (${missingTabs}). Opened tabs will join automatically when the control plane is ready.`
         : complete
           ? "Open the application, or inspect its pods and node placement."
           : "No action needed. Startup can take several minutes.",

@@ -185,7 +185,10 @@ const launchPanel = element("demo-launch", HTMLElement);
 element("demo-launch-reset", HTMLButtonElement).onclick = () => stop.click();
 const launchWorker = element("demo-launch-worker", HTMLButtonElement);
 launchWorker.onclick = () => {
-  void linkedLaunch?.addWorker();
+  if (!cluster || !linkedLaunch) return;
+  cluster.reserveWorkerTabs(linkedLaunch.nodes - 1, 1);
+  linkedLaunch.resume();
+  render();
 };
 let rendererCursor = 0;
 const icons =
@@ -283,6 +286,7 @@ const requestRender = coalesceRenders(render, (callback) =>
   setTimeout(callback, 16),
 );
 function render() {
+  if (cluster?.hasReservedWorkerTabs) linkedLaunch?.resume();
   linkedLaunch?.advance(cluster?.views ?? []);
   launchPanel.hidden = !linkedLaunch;
   if (linkedLaunch && scenario) {
@@ -329,6 +333,7 @@ function render() {
       linkedLaunch,
       cluster?.views ?? [],
       appReady && dashboardsReady,
+      cluster?.workerTabCount,
     );
     element("cluster-heading", HTMLHeadingElement).textContent = info.title;
     element("demo-launch-title", HTMLHeadingElement).textContent =
@@ -367,7 +372,8 @@ function render() {
         return row;
       }),
     );
-    launchWorker.hidden = linkedLaunch.state !== "blocked";
+    launchWorker.hidden = !presentation.needsWorkerTabs;
+    launchWorker.textContent = presentation.workerButtonText;
     const open = element("demo-launch-open", HTMLAnchorElement);
     open.hidden = true;
   } else if (linkedLaunch && linkedRecipe) {
@@ -396,6 +402,7 @@ function render() {
               ),
           ).length ?? 0) >= linkedRecipe.replicas
         : available,
+      cluster?.workerTabCount,
     );
     if (linkedRecipe.kind === "chart" && linkedLaunch.state === "complete") {
       presentation.title = "Your chart is installed";
@@ -417,7 +424,8 @@ function render() {
     launchStatus.textContent = presentation.status;
     element("demo-launch-guidance", HTMLParagraphElement).textContent =
       presentation.guidance;
-    launchWorker.hidden = linkedLaunch.state !== "blocked";
+    launchWorker.hidden = !presentation.needsWorkerTabs;
+    launchWorker.textContent = presentation.workerButtonText;
     const list = element("demo-launch-steps", HTMLOListElement);
     list.replaceChildren(
       ...presentation.steps.map((step) => {

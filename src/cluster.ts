@@ -305,14 +305,28 @@ export class Cluster {
     return node;
   }
   private reservedTabs = new Map<number, NodeTab>();
-  reserveWorkerTabs(count: number) {
+  get hasReservedWorkerTabs() {
+    return this.reservedTabs.size > 0;
+  }
+  get workerTabCount() {
+    return (
+      this.views.filter((view) => view.phase !== "removed").length +
+      this.reservedTabs.size
+    );
+  }
+  reserveWorkerTabs(count: number, maxToOpen = count) {
     z.number()
       .int()
       .min(0)
       .max(MAX_NODES - 1)
       .parse(count);
-    for (let index = 1; index <= count; index++) {
-      if (this.reservedTabs.has(index)) continue;
+    let opened = 0;
+    for (let index = 1; index <= count && opened < maxToOpen; index++) {
+      if (
+        this.reservedTabs.has(index) ||
+        (this.views[index] && this.views[index]?.phase !== "removed")
+      )
+        continue;
       let endpoint: NodeTab;
       try {
         endpoint = new NodeTab(index);
@@ -328,6 +342,7 @@ export class Cluster {
         endpoint.terminate();
       };
       this.reservedTabs.set(index, endpoint);
+      opened++;
     }
   }
   async addWorker() {
