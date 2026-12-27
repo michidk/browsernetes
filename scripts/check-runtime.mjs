@@ -11,7 +11,12 @@ for (const cpus of [1, 2]) {
     cpus,
     signal: controller.signal,
   });
-  vm.output.pipeTo(new WritableStream({ write() {} })).catch(() => {});
+  const consoleReader = new AbortController();
+  vm.output
+    .pipeTo(new WritableStream({ write() {} }), {
+      signal: consoleReader.signal,
+    })
+    .catch(() => {});
   try {
     controller.abort(); // The SDK signal must cancel boot, not the running VM.
     const result = await vm.exec(
@@ -27,6 +32,13 @@ for (const cpus of [1, 2]) {
       assert.match(result.stdout, new RegExp(`\\b${name}\\b`));
     assert.match(result.stdout, new RegExp(`\n${cpus === 1 ? "0" : "0-1"}\n`));
     assert.equal(vm.stats().cpus, cpus);
+    consoleReader.abort(); // A departed vm.output reader must not stop the machine.
+    const after = await vm.exec(
+      "/bin/sh",
+      ["-c", "echo console still writes > /dev/console"],
+      { user: "root" },
+    );
+    assert.equal(after.exitCode, 0, after.stderr);
     const mount = await vm.mount(
       "/mnt/runtime-check",
       new MemoryFs({
@@ -49,7 +61,7 @@ for (const cpus of [1, 2]) {
     assert.equal(await new Response(pty.output).text(), "terminal works");
     assert.equal((await pty.ended).code, 0);
     console.log(
-      `PASS ${cpus} CPU: cgroups, real CPU count, k3s, post-boot abort, mounted files and PTY`,
+      `PASS ${cpus} CPU: cgroups, real CPU count, k3s, post-boot abort, console reader leaving, mounted files and PTY`,
     );
   } finally {
     await vm.stop();

@@ -1,8 +1,31 @@
 diff --git a/dist/_chunks/core.mjs b/dist/_chunks/core.mjs
-index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e3718282d8be 100644
+index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..b0f8030290153945acd993230de73af66c140350 100644
 --- a/dist/_chunks/core.mjs
 +++ b/dist/_chunks/core.mjs
-@@ -8808,6 +8808,17 @@ var FlushTracker = class {
+@@ -5357,11 +5357,17 @@ var ConsoleOutput = class {
+ 			this.#endBlock();
+ 			const backlog = this.#backlog?.slice(this.#backlogHead) ?? [];
+ 			this.#backlog = null;
+-			this.#stream = new ReadableStream({ start: (c) => {
+-				for (const b of backlog) c.enqueue(b);
+-				if (this.#closed || this.#ended()) c.close();
+-				else this.#controller = c;
+-			} });
++			this.#stream = new ReadableStream({
++				start: (c) => {
++					for (const b of backlog) c.enqueue(b);
++					if (this.#closed || this.#ended()) c.close();
++					else this.#controller = c;
++				},
++				// The reader left (a break, cancel(), an aborted pipe): enqueue() would throw into the kernel's write.
++				cancel: () => {
++					this.#controller = void 0;
++				}
++			});
+ 		}
+ 		return this.#stream;
+ 	}
+@@ -8808,6 +8814,17 @@ var FlushTracker = class {
  const BLOCK$1 = 4096;
  const ZERO_BLOCK = /* @__PURE__ */ new Uint8Array(0);
  const ZERO = ZERO_BLOCK;
@@ -20,7 +43,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  var ZeroBase = class {
  	size;
  	zero = true;
-@@ -8818,6 +8829,9 @@ var ZeroBase = class {
+@@ -8818,6 +8835,9 @@ var ZeroBase = class {
  	read(_off, len) {
  		return new Uint8Array(len);
  	}
@@ -30,7 +53,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  };
  var SparseBase = class SparseBase {
  	size;
-@@ -8934,8 +8948,20 @@ var CowDisk = class CowDisk {
+@@ -8934,8 +8954,20 @@ var CowDisk = class CowDisk {
  		return n;
  	}
  	read(off, views) {
@@ -52,7 +75,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  		const out = new Uint8Array(len);
  		const fromStore = [], fromBase = [];
  		for (let b = b0; b <= b1; b++) {
-@@ -9719,9 +9745,7 @@ var BaseDisk = class {
+@@ -9719,9 +9751,7 @@ var BaseDisk = class {
  		return this.base.stats;
  	}
  	read(off, views) {
@@ -63,7 +86,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  	}
  	write() {
  		throw new Error("read-only disk");
-@@ -13647,6 +13671,9 @@ function signalReason(signal) {
+@@ -13647,6 +13677,9 @@ function signalReason(signal) {
  }
  async function fetchOver(connect, input, init) {
  	const streaming = init?.body != null && !knownLength(init.body);
@@ -73,7 +96,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  	const req = new Request(input, streaming && !("duplex" in init) ? {
  		...init,
  		duplex: "half"
-@@ -13658,10 +13685,13 @@ async function fetchOver(connect, input, init) {
+@@ -13658,10 +13691,13 @@ async function fetchOver(connect, input, init) {
  	const signal = req.signal;
  	if (signal.aborted) throw signalReason(signal);
  	let bodyBytes = null;
@@ -88,7 +111,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  	}
  	let head = `${method} ${url.pathname}${url.search} HTTP/1.1\r\nHost: ${req.headers.get("host") ?? url.host}\r\n`;
  	for (const [name, value] of req.headers) {
-@@ -19658,6 +19688,8 @@ var TcpConn = class {
+@@ -19658,6 +19694,8 @@ var TcpConn = class {
  				this.handle.end();
  			}
  			needAck = true;
@@ -97,7 +120,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  		}
  		const before = this.sndNxt;
  		this.flush();
-@@ -20262,6 +20294,7 @@ var NetStack = class {
+@@ -20262,6 +20300,7 @@ var NetStack = class {
  	}
  };
  const BLOCK = 4096;
@@ -105,7 +128,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  const OPFS_EXTENT = 8388608;
  const SLOT = 4096;
  const MAGIC = "KWOPFSH1";
-@@ -20319,17 +20352,190 @@ function decodeHeader(bytes) {
+@@ -20319,17 +20358,190 @@ function decodeHeader(bytes) {
  	return a ?? b;
  }
  function readAll(f, buf, at) {
@@ -303,7 +326,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  	name;
  	dir;
  	size = 0;
-@@ -20341,20 +20547,7 @@ var OpfsDisk = class OpfsDisk {
+@@ -20341,20 +20553,7 @@ var OpfsDisk = class OpfsDisk {
  	extent;
  	maxOpen;
  	flushes = new FlushTracker();
@@ -325,7 +348,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  	notice;
  	seeded = false;
  	detached = false;
-@@ -20445,19 +20638,16 @@ var OpfsDisk = class OpfsDisk {
+@@ -20445,19 +20644,16 @@ var OpfsDisk = class OpfsDisk {
  		return this.storedBytes;
  	}
  	#writeHeader(h) {
@@ -355,7 +378,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  	#check() {
  		if (this.detached) throw new Error(`${this.name}: detached`);
  		if (!this.complete) throw new Error(`${this.name}: not formatted`);
-@@ -20562,11 +20752,20 @@ var OpfsDisk = class OpfsDisk {
+@@ -20562,11 +20758,20 @@ var OpfsDisk = class OpfsDisk {
  		return out;
  	}
  	#put(f, x, data, at) {
@@ -381,7 +404,7 @@ index f405e8ca5955cfc0c12becd21d6e01fe5bd6e22d..3eb806f70bbd700ad4458cf89838e371
  	#zeroIn(f, x, at, n) {
  		const end = Math.min(at + n, f.getSize());
  		for (let p = at; p < end; p += ZEROS.length) {
-@@ -20576,96 +20775,65 @@ var OpfsDisk = class OpfsDisk {
+@@ -20576,96 +20781,65 @@ var OpfsDisk = class OpfsDisk {
  		}
  	}
  	async #drop(x) {

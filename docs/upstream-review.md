@@ -1,5 +1,20 @@
 # Upstream runtime updates
 
+## December 27 backport
+
+- `982f296`: when the reader of `vm.output` leaves (a cancelled read or an
+  aborted pipe), console output stops being queued for it. Before, the next
+  console write threw inside the kernel's write path and could stop the VM.
+
+`src/runtime-version.ts` moved to revision `.2` so browsers load the patched
+SDK. `bun run check:runtime` now aborts the console pipe and checks that the
+guest still writes to its console and runs commands.
+
+Later upstream performance work (`c9b4a84` memory views and checksums,
+`c509229` secondary CPU pre-start, `fbfe227` terminal frame parsing) and the
+kernel/JIT fixes need the next SDK and kernel release; the published SDK has
+diverged too far for clean JavaScript backports.
+
 ## December 25 backports
 
 Browsernetes uses the published `unkernel@0.3.0-261211-8c60aa6` SDK and matching
