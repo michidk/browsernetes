@@ -14,20 +14,20 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 45
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
       - uses: oven-sh/setup-bun@v2
         with:
           bun-version: 1.4.5
-      - uses: actions/setup-node@v4
+      - uses: actions/setup-node@v7
         with:
           node-version: "26"
-      - uses: actions/setup-go@v5
+      - uses: actions/setup-go@v7
         with:
           go-version-file: guest/demo/go.mod
           cache-dependency-path: guest/demo/go.sum
       - run: bun install --frozen-lockfile
       - run: bun test && bun run check && bun run check:charts
-      - uses: actions/cache@v4
+      - uses: actions/cache@v6
         id: assets
         with:
           path: |
@@ -49,7 +49,7 @@ jobs:
       - name: Record published revision
         run: |
           bun -e 'await Bun.write("dist/deployment.json", JSON.stringify({ commit: process.env.GITHUB_SHA }))'
-      - uses: actions/upload-pages-artifact@v3
+      - uses: actions/upload-pages-artifact@v5
         with:
           path: dist
   deploy:
@@ -67,9 +67,9 @@ jobs:
       group: github-pages
       cancel-in-progress: false
     steps:
-      - uses: actions/configure-pages@v5
+      - uses: actions/configure-pages@v6
       - id: deployment
-        uses: actions/deploy-pages@v4
+        uses: actions/deploy-pages@v5
       - name: Verify published revision and assets
         env:
           PAGE_URL: ${{ steps.deployment.outputs.page_url }}

@@ -1,0 +1,17 @@
+{
+  "schemaVersion": 1,
+  "tool": "readme-skill/0.1.0",
+  "inputHash": "4c59d4f4f262ea53873eba6079508e0db46b8f79fff47cec7e4c0ebfb83b5cf0",
+  "outputHash": "9956188f98adb979b1e73faa094145e6b8e825859ea8d64b6a07c2eaef3f46f1",
+  "specification": {
+    "operation": "media",
+    "format": ".webp",
+    "width": 1200,
+    "quality": 85,
+    "play": false,
+    "crop": null,
+    "variant": "local",
+    "sharp": "0.35.5"
+  },
+  "source": "browsernetes-cluster.png"
+}

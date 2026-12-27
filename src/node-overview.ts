@@ -1,4 +1,5 @@
 import type { NodeSnapshot } from "./node-info.ts";
+import { usageMeters } from "./usage.ts";
 
 function element(tag: string, text: string): HTMLElement {
   const node = document.createElement(tag);
@@ -61,6 +62,8 @@ export function nodeOverview(name: string) {
           : "Not ready",
     );
     set("node-address", data.address);
+    const meters = document.getElementById("node-usage");
+    if (meters) usageMeters(meters, data.usage);
     set(
       "node-pod-count",
       `${data.pods.length} assigned · ${data.pods.filter((p) => p.ready).length} ready`,

@@ -9,6 +9,13 @@ import { serverScript, agentScript } from "./guest.ts";
 import { z } from "zod";
 import { BrowserNode } from "./node.ts";
 import { NodeTab } from "./node-tab.ts";
+import {
+  parseSample,
+  usage,
+  usageScript,
+  type Sample,
+  type Usage,
+} from "./usage.ts";
 export type Phase =
   | "off"
   | "booting"
@@ -148,6 +155,41 @@ export class Cluster {
   private readinessRefresh: Promise<void> | undefined;
   private timer: ReturnType<typeof setTimeout> | undefined;
   onChange = () => {};
+  /** Measured guest CPU/RAM by node name; absent while a node is not running. */
+  readonly usage = new Map<string, Usage>();
+  private samples = new Map<number, Sample>();
+  private sampling = new Set<number>();
+  private usageTimer: ReturnType<typeof setTimeout> | undefined;
+  onUsage = () => {};
+  private sampleUsage() {
+    if (this.aborter.signal.aborted) return;
+    for (const node of this.nodes) {
+      const view = node && this.views[node.index];
+      if (!node || !view) continue;
+      const i = node.index;
+      if (!["joining", "ready", "draining"].includes(view.phase)) {
+        this.samples.delete(i);
+        if (this.usage.delete(view.name)) this.onUsage();
+        continue;
+      }
+      // A suspended tab may never answer; do not queue behind it.
+      if (this.sampling.has(i)) continue;
+      this.sampling.add(i);
+      node
+        .exec(usageScript)
+        .then((r) => {
+          const next = parseSample(r.stdout);
+          if (!next || this.nodes[i] !== node) return;
+          this.usage.set(view.name, usage(this.samples.get(i), next));
+          this.samples.set(i, next);
+          this.publishNode(i);
+          this.onUsage();
+        })
+        .catch(() => {})
+        .finally(() => this.sampling.delete(i));
+    }
+    this.usageTimer = setTimeout(() => this.sampleUsage(), 5000);
+  }
   onLog = (node: string, text: string) => {};
   onOutput = (index: number, bytes: Uint8Array) => {};
   private update(index: number, phase: Phase, detail: string) {
@@ -187,6 +229,7 @@ export class Cluster {
         cpus: this.options.cpus,
         info: this.nodeInfo.get(view.name) ?? {},
         sampledAt: this.sampledAt,
+        usage: this.usage.get(view.name),
         pods: this.pods,
         activity: this.activity.entries,
       }),
@@ -204,6 +247,7 @@ export class Cluster {
       this.options = options;
       for (let i = 0; i < options.count; i++) this.createNode(i);
       this.onChange();
+      this.sampleUsage();
       // Sequential boots keep initial compilation/download memory bounded.
       for (const node of this.nodes) {
         signal.throwIfAborted();
@@ -345,25 +389,26 @@ export class Cluster {
       opened++;
     }
   }
-  async addWorker() {
-    if (!this.options || this.aborter.signal.aborted)
-      throw new Error("Start the cluster first");
-    if (this.adding >= 2) throw new Error("Two workers are already joining");
-    const vacant = this.views.findIndex((v) => v.phase === "removed");
-    const nextIndex = vacant >= 0 ? vacant : this.nodes.length;
-    if (nextIndex >= MAX_NODES)
-      throw new Error(`Maximum ${MAX_NODES} nodes per cluster`);
-    this.adding++;
+  async addWorker(blank?: Window) {
     let node: BrowserNode;
     try {
-      const endpoint =
-        this.reservedTabs.get(nextIndex) ?? new NodeTab(nextIndex);
+      if (!this.options || this.aborter.signal.aborted)
+        throw new Error("Start the cluster first");
+      if (this.adding >= 2) throw new Error("Two workers are already joining");
+      const vacant = this.views.findIndex((v) => v.phase === "removed");
+      const nextIndex = vacant >= 0 ? vacant : this.nodes.length;
+      if (nextIndex >= MAX_NODES)
+        throw new Error(`Maximum ${MAX_NODES} nodes per cluster`);
+      const reserved = this.reservedTabs.get(nextIndex);
+      if (reserved) blank?.close();
+      const endpoint = reserved ?? new NodeTab(nextIndex, blank);
       this.reservedTabs.delete(nextIndex);
       node = this.createNode(nextIndex, endpoint);
     } catch (error) {
-      this.adding--;
+      blank?.close();
       throw error;
     }
+    this.adding++;
     try {
       this.update(node.index, "booting", "Booting Linux");
       await node.boot({
@@ -371,6 +416,12 @@ export class Cluster {
         diskName: `browser-kube-${this.session}-${node.index}`,
       });
       this.aborter.signal.throwIfAborted();
+      this.update(node.index, "joining", "Waiting for the control plane");
+      await this.waitFor(
+        async () => this.views[0]?.phase === "ready",
+        "Control plane did not become ready",
+        600000,
+      );
       this.update(node.index, "joining", "Joining cluster");
       const token = (
         await this.run(0, "cat /var/lib/rancher/k3s/server/node-token")
@@ -710,6 +761,8 @@ export class Cluster {
     for (const endpoint of this.reservedTabs.values()) endpoint.terminate();
     this.reservedTabs.clear();
     if (this.timer) clearTimeout(this.timer);
+    if (this.usageTimer) clearTimeout(this.usageTimer);
+    this.usage.clear();
     for (const node of this.nodes) node.stop();
     for (const v of this.views) {
       v.phase = "off";

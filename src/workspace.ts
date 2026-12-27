@@ -31,12 +31,7 @@ export function renderWorkspace(cluster: Cluster | undefined) {
     const el = document.getElementById(id);
     if (el) el.textContent = value;
   };
-  text(
-    "nav-nodes",
-    active.length
-      ? `${active.length} node${active.length === 1 ? "" : "s"} · ${ready} ready`
-      : "One tab per node",
-  );
+  text("nav-nodes", active.length ? `${ready}/${active.length}` : "");
   text(
     "cluster-summary",
     active.length

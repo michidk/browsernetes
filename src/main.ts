@@ -15,11 +15,10 @@ import {
   guestbookTargets,
   routeGuestbook,
 } from "./guestbook.ts";
-import { wakeLockControl } from "./wake-lock.ts";
+import { keepAwake } from "./wake-lock.ts";
 import { renderExperience } from "./experience.ts";
 import { createTerminal } from "./terminal.ts";
 import { z } from "zod";
-import { MAX_NODES } from "./config.ts";
 import {
   Application,
   applicationManifest,
@@ -28,6 +27,7 @@ import {
 import { installDemo, type DemoProgress } from "./demo.ts";
 import { Cluster, type NodeView } from "./cluster.ts";
 import { renderTopology } from "./topology.ts";
+import { usageMeters } from "./usage.ts";
 import { cleanAbandonedDisks, holdSession } from "./storage.ts";
 import { apps } from "./workloads.ts";
 import { routeTile } from "./scaling.ts";
@@ -55,7 +55,6 @@ type WebApp = Omit<(typeof apps)[number], "id"> & {
   labels?: Record<string, string>;
 };
 let customApps: WebApp[] = [],
-  addingWorker = false,
   deployingApplication = false;
 const allApps = (): WebApp[] => [...apps, ...customApps];
 const memory = element("memory", HTMLSelectElement),
@@ -94,7 +93,7 @@ const decoders = new Map<number, TextDecoder>();
 const localBridge = localBridgePanel(() => cluster);
 const scaling = scalingPanel(() => cluster);
 const guestbook = guestbookPanel(() => cluster);
-wakeLockControl(element("wake-lock", HTMLDivElement));
+keepAwake();
 function registerVoting() {
   for (const [id, pod, name, port] of [
     ["custom-voting-vote", "vote", "Vote", 80],
@@ -191,12 +190,10 @@ launchWorker.onclick = () => {
   render();
 };
 let rendererCursor = 0;
-const icons =
-  '<svg width="28" height="28" viewBox="0 0 28 28" fill="none" aria-hidden="true"><rect x="3" y="3" width="22" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/><rect x="3" y="16" width="22" height="9" rx="2" stroke="currentColor" stroke-width="1.5"/><circle cx="8" cy="7.5" r="1" fill="currentColor"/><circle cx="8" cy="20.5" r="1" fill="currentColor"/><path d="M13 8h7M13 21h7" stroke="currentColor"/></svg>';
 let logSize = 0;
 let logRender: ReturnType<typeof setTimeout> | undefined;
 function log(node: string, text: string) {
-  const line = `[${new Date().toLocaleTimeString()}] ${node}: ${text.slice(-4000)}`;
+  const line = `[${new Date().toLocaleTimeString()}] ${node}: ${text.slice(-4000).replace(/\n$/, "")}`;
   logs.push(line);
   logSize += line.length;
   while (logs.length > 1500 || logSize > 200000)
@@ -219,7 +216,9 @@ function nodeButton(
 ) {
   const button = document.createElement("button");
   button.className = `node${index === selected ? " selected" : ""}`;
-  button.innerHTML = icons;
+  // The card is drawn as a browser window: a tab is a node.
+  button.innerHTML =
+    '<span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>';
   const title = document.createElement("strong");
   title.textContent = name;
   const r = document.createElement("span");
@@ -280,6 +279,26 @@ function nodeActions(index: number, view: NodeView) {
   kube.textContent = `Kubernetes: ${view.kubernetesReady === undefined ? "pending" : view.kubernetesReady ? "Ready" : "Not Ready"}`;
   host.append(kube, remove);
   return host;
+}
+function renderUsage() {
+  for (const host of topology.querySelectorAll<HTMLElement>("[data-usage]"))
+    usageMeters(host, cluster?.usage.get(host.dataset.usage ?? ""));
+  const all = [...(cluster?.usage.values() ?? [])];
+  const cpu = all.flatMap((u) => (u.cpu === undefined ? [] : [u.cpu]));
+  const used = all.reduce((sum, u) => sum + u.memoryUsedMiB, 0);
+  const total = all.reduce((sum, u) => sum + u.memoryTotalMiB, 0);
+  usageMeters(
+    element("cluster-usage", HTMLDivElement),
+    total
+      ? {
+          ...(cpu.length
+            ? { cpu: Math.round(cpu.reduce((a, b) => a + b, 0) / cpu.length) }
+            : {}),
+          memoryUsedMiB: used,
+          memoryTotalMiB: total,
+        }
+      : undefined,
+  );
 }
 let renderedNodes = "";
 const requestRender = coalesceRenders(render, (callback) =>
@@ -503,6 +522,7 @@ function render() {
       })),
       cluster?.pods ?? [],
     );
+    renderUsage();
     tabs.replaceChildren(
       ...views.map((n, i) => {
         const b = document.createElement("button");
@@ -528,13 +548,6 @@ function render() {
         : `${ready} of ${views.length} nodes ready`;
   element("global-dot", HTMLSpanElement).className =
     `status-dot ${running ? (failed ? "error" : ready === activeViews.length ? "ready" : "busy") : ""}`;
-  addWorker.disabled =
-    !running ||
-    addingWorker ||
-    views[0]?.phase !== "ready" ||
-    views.some((v) => v.phase === "booting" || v.phase === "joining") ||
-    activeViews.length >= MAX_NODES;
-  addWorker.textContent = addingWorker ? "Adding worker…" : "Add worker tab";
   applicationSubmit.disabled =
     !running || deployingApplication || !views.some((v) => v.phase === "ready");
   applicationSubmit.textContent = deployingApplication
@@ -900,6 +913,7 @@ async function startCluster() {
   terminalReady.clear();
   cluster.onLog = log;
   cluster.onChange = requestRender;
+  cluster.onUsage = renderUsage;
   cluster.onOutput = (index, bytes) => {
     let decoder = decoders.get(index);
     if (!decoder) {
@@ -979,7 +993,6 @@ stop.onclick = async () => {
   voting.reset();
   deployment.reset();
   recipes.reset();
-  addingWorker = false;
   deployingApplication = false;
   applicationStatus.textContent = "";
   installed = false;
@@ -1030,13 +1043,18 @@ deploy.onclick = async () => {
     render();
   }
 };
-addWorker.onclick = async () => {
+async function addWorkerTab(blank?: Window) {
   const active = cluster;
-  if (!active || addingWorker) return;
-  addingWorker = true;
-  render();
+  if (!active) {
+    blank?.close();
+    return;
+  }
+  if (!blank && linkedLaunch && active.workerTabCount < linkedLaunch.nodes) {
+    launchWorker.click();
+    return;
+  }
   try {
-    const index = await active.addWorker();
+    const index = await active.addWorker(blank);
     if (cluster !== active) return;
     terminalReady.delete(index);
     await selectNode(index);
@@ -1045,13 +1063,10 @@ addWorker.onclick = async () => {
       log("worker", String(error));
       element("support", HTMLDivElement).textContent = String(error);
     }
-  } finally {
-    if (cluster === active) {
-      addingWorker = false;
-      render();
-    }
   }
-};
+}
+addWorker.onclick = () => void addWorkerTab();
+window.addWorkerTab = (blank) => void addWorkerTab(blank);
 applicationForm.onsubmit = async (event) => {
   event.preventDefault();
   const active = cluster;

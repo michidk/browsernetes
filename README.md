@@ -5,10 +5,14 @@ runs one real Linux node through unkernel and WebAssembly, with k3s and containe
 Start a control plane, add worker tabs, deploy workloads and inspect where pods
 run. Close a worker tab to observe a node failure.
 
+[Try it in your browser](https://michidk.github.io/browsernetes/).
+
+![Cluster view of a three-node guestbook cluster: startup steps, a node card per tab with measured CPU and RAM, and pods placed on each node](docs/assets/cluster.webp)
+
 The workspace has five views: Cluster, Experiments, Deploy, Inspect and Activity.
 A terminal drawer provides kubectl and node shells from any view. Each worker tab
-also shows its configured resources, Kubernetes readiness, assigned pods, images,
-restarts, system versions and node activity. Updates come from the control plane;
+also shows its configured resources, measured CPU and RAM, Kubernetes readiness,
+assigned pods, images, restarts, system versions and node activity. Updates come from the control plane;
 stale or disconnected information is marked explicitly.
 
 This project is separate from Side by Side. It does not include its browser
@@ -204,9 +208,8 @@ protects the worker hosting the demo PostgreSQL pod. Close a worker tab to test
 an abrupt failure. Remove the disconnected node explicitly
 to free its slot. The control-plane tab must remain open.
 
-Each tab offers **Keep screen awake** with its current permission and lock state.
-A wake lock prevents screen sleep while the page is visible. Browsers can still
-suspend background tabs.
+Each tab keeps the screen awake while it is visible. Browsers can still suspend
+background tabs.
 
 ## Shared guestbook
 

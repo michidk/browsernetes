@@ -1,4 +1,4 @@
-import { wakeLockControl } from "./wake-lock.ts";
+import { keepAwake } from "./wake-lock.ts";
 import { createTerminal } from "./terminal.ts";
 import { Command, Result, NodeTabControl } from "./protocol.ts";
 import { nodeOverview } from "./node-overview.ts";
@@ -23,15 +23,54 @@ if (
       "Open a worker with Add worker tab in the cluster control panel.";
   throw new Error("Open this worker from the cluster control panel.");
 }
-const wakeHost = document.querySelector("#wake-lock");
-if (wakeHost instanceof HTMLElement) wakeLockControl(wakeHost);
+keepAwake();
 title.textContent = `worker-${index}`;
 document.title = `worker-${index} · Browsernetes`;
 const renderOverview = nodeOverview(`worker-${index}`);
+// A worker opened from another worker tab talks to that tab's control panel.
+const control: Window | null = window.opener.location.pathname.endsWith(
+  "/node.html",
+)
+  ? window.opener.opener
+  : window.opener;
 document
   .getElementById("open-control")
-  ?.addEventListener("click", () => window.opener?.focus());
+  ?.addEventListener("click", () => control?.focus());
+document.getElementById("add-worker")?.addEventListener("click", () => {
+  // Open the tab here, inside the click, so the popup blocker allows it.
+  const blank = window.open("", "_blank");
+  if (!blank) return;
+  if (!control || control.closed || !control.addWorkerTab) blank.close();
+  else control.addWorkerTab(blank);
+});
 const terminal = createTerminal(target);
+const pane = target.closest<HTMLElement>(".node-terminal");
+const logHost = document.querySelector("#node-logs");
+const logs =
+  logHost instanceof HTMLElement ? createTerminal(logHost) : undefined;
+if (logs) {
+  logs.options.disableStdin = true;
+  logs.options.cursorBlink = false;
+  logs.options.convertEol = true;
+  logs.write("\x1b[?25l");
+}
+const show = (view: string) => {
+  if (!pane) return;
+  pane.dataset.view = view;
+  for (const button of pane.querySelectorAll<HTMLElement>("[data-show]"))
+    button.setAttribute("aria-pressed", String(button.dataset.show === view));
+  if (view === "shell") terminal.focus();
+};
+pane?.addEventListener("click", (event) => {
+  const button = (event.target as Element).closest<HTMLElement>(
+    "[data-show],[data-command]",
+  );
+  if (button?.dataset.show) show(button.dataset.show);
+  if (button?.dataset.command) {
+    show("shell");
+    worker.postMessage({ kind: "input", text: `${button.dataset.command}\r` });
+  }
+});
 const worker = new Worker(new URL("./node.worker.js", import.meta.url), {
   type: "module",
 });
@@ -45,6 +84,7 @@ worker.onmessage = ({ data }: MessageEvent<unknown>) => {
   if (!parsed.success) return;
   const message = parsed.data;
   if (message.kind === "output") terminal.write(message.bytes);
+  if (message.kind === "log") logs?.write(message.text);
   if (message.kind === "booted") {
     status.textContent = "Linux running. Joining Kubernetes…";
     worker.postMessage({
@@ -61,7 +101,7 @@ worker.onerror = (event) =>
   port?.postMessage({ kind: "exit", reason: event.message });
 const connect = (event: MessageEvent<unknown>) => {
   if (
-    event.source !== window.opener ||
+    event.source !== control ||
     event.origin !== location.origin ||
     !event.data ||
     typeof event.data !== "object" ||
@@ -99,7 +139,7 @@ const connect = (event: MessageEvent<unknown>) => {
   window.removeEventListener("message", connect);
 };
 window.addEventListener("message", connect);
-window.opener.postMessage(nonce, location.origin);
+control?.postMessage(nonce, location.origin);
 window.addEventListener("pagehide", () => {
   worker.terminate();
   port?.postMessage({ kind: "exit", reason: "Worker tab closed" });

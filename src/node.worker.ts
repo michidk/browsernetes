@@ -20,7 +20,8 @@ let helmReady: Promise<void> | undefined;
 let deploymentQueue: Promise<void> = Promise.resolve();
 const send = (r: Result, transfer: Transferable[] = []) =>
   self.postMessage(r, { transfer });
-const log = (text: string) => send({ kind: "log", text });
+const log = (text: string) => send({ kind: "log", text: `${text}\n` });
+const stream = (text: string) => send({ kind: "log", text });
 async function download(path: string): Promise<Uint8Array> {
   for (let attempt = 0; ; attempt++) {
     try {
@@ -182,7 +183,7 @@ self.onmessage = async ({ data }: MessageEvent<unknown>) => {
         vm.output
           .pipeTo(
             new WritableStream({
-              write: (bytes) => log(new TextDecoder().decode(bytes)),
+              write: (bytes) => stream(new TextDecoder().decode(bytes)),
             }),
           )
           .catch((e) => log(String(e)));
@@ -215,7 +216,7 @@ self.onmessage = async ({ data }: MessageEvent<unknown>) => {
         tail.output
           .pipeTo(
             new WritableStream({
-              write: (bytes) => log(decoder.decode(bytes, { stream: true })),
+              write: (bytes) => stream(decoder.decode(bytes, { stream: true })),
             }),
           )
           .catch((e) => log(String(e)));

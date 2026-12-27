@@ -4,6 +4,12 @@ import { WorkerPopupBlockedError } from "./demo-launch.ts";
 import { Heartbeat } from "./health.ts";
 import { Result } from "./protocol.ts";
 import type { NodeEndpoint } from "./node.ts";
+declare global {
+  interface Window {
+    /** Set by the control tab so a worker tab can hand over a blank tab it opened. */
+    addWorkerTab?: (page: Window) => void;
+  }
+}
 export class NodeTab implements NodeEndpoint {
   onmessage: NodeEndpoint["onmessage"] = null;
   onerror: NodeEndpoint["onerror"] = null;
@@ -16,12 +22,11 @@ export class NodeTab implements NodeEndpoint {
   private timer: ReturnType<typeof setInterval>;
   private listener: (event: MessageEvent<unknown>) => void;
   private page: Window;
-  constructor(index: number) {
+  constructor(index: number, blank?: Window) {
     const nonce = crypto.randomUUID();
-    const page = window.open(
-      sitePath(`/node.html#${nonce}:${index}`),
-      "_blank",
-    );
+    const url = sitePath(`/node.html#${nonce}:${index}`);
+    blank?.location.replace(url);
+    const page = blank ?? window.open(url, "_blank");
     if (!page) throw new WorkerPopupBlockedError();
     this.page = page;
     const deadline = Date.now() + 30000;

@@ -1,6 +1,7 @@
 import { z } from "zod";
 import type { NodeView, PodView } from "./cluster.ts";
 import type { Activity } from "./health.ts";
+import { Usage } from "./usage.ts";
 export const NodeInfo = z.object({
   kubeletVersion: z.string().optional(),
   kernelVersion: z.string().optional(),
@@ -27,6 +28,7 @@ export const NodeSnapshot = z.object({
   address: z.string().regex(/^10\.77\.0\.[2-6]$/),
   info: NodeInfo,
   sampledAt: z.number().nonnegative(),
+  usage: Usage.optional(),
   pods: z.array(
     z.object({
       name: z.string(),
@@ -49,6 +51,7 @@ export function nodeSnapshot(input: {
   cpus: number;
   info: z.infer<typeof NodeInfo>;
   sampledAt: number;
+  usage?: Usage;
   pods: readonly PodView[];
   activity: readonly Activity[];
 }): NodeSnapshot {
@@ -63,6 +66,7 @@ export function nodeSnapshot(input: {
     address: `10.77.0.${input.index + 1}`,
     info: input.info,
     sampledAt: input.sampledAt,
+    usage: input.usage,
     pods: input.pods
       .filter((p) => p.node === input.view.name)
       .map((p) => ({

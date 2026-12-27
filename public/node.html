@@ -12,9 +12,10 @@
       <span class="brand"
         >Browsernetes <span class="header-note">/ Worker workspace</span></span
       >
-      <button id="open-control" class="quiet" style="margin-left: auto">
-        Cluster control panel ↗
+      <button id="add-worker" class="quiet" style="margin-left: auto">
+        + Add worker
       </button>
+      <button id="open-control" class="quiet">Cluster control panel ↗</button>
     </header>
     <main class="node-shell">
       <div class="node-header">
@@ -50,6 +51,10 @@
           <dd id="node-address">—</dd>
         </div>
       </dl>
+      <section class="node-usage-panel" aria-label="Measured usage">
+        <h2>Measured usage</h2>
+        <div id="node-usage" class="node-usage"></div>
+      </section>
       <div class="node-workspace">
         <div class="node-primary">
           <section class="panel">
@@ -78,12 +83,36 @@
               </table>
             </div>
           </section>
-          <section class="terminal-pane node-terminal">
+          <section class="terminal-pane node-terminal" data-view="logs">
             <div class="panel-heading">
-              <h2>Node terminal</h2>
+              <div class="view-switch" role="group" aria-label="Node output">
+                <button type="button" data-show="logs" aria-pressed="true">
+                  Worker logs
+                </button>
+                <button type="button" data-show="shell" aria-pressed="false">
+                  Terminal
+                </button>
+              </div>
               <span>Linux shell · containerd runtime</span>
             </div>
+            <div id="node-logs"></div>
             <div id="terminal"></div>
+            <div class="suggested-commands" aria-label="Suggested commands">
+              <button type="button" data-command="k3s crictl ps">
+                Containers
+              </button>
+              <button type="button" data-command="k3s crictl images">
+                Images
+              </button>
+              <button type="button" data-command="free -m">Memory</button>
+              <button type="button" data-command="df -h /">Disk</button>
+              <button type="button" data-command="ip -brief addr">
+                Network
+              </button>
+              <button type="button" data-command="tail -n 40 /tmp/k3s.log">
+                Last k3s log lines
+              </button>
+            </div>
           </section>
         </div>
         <aside class="node-sidebar">
@@ -99,19 +128,6 @@
               <dt>Container runtime</dt>
               <dd id="node-runtime">—</dd>
             </dl>
-          </section>
-          <section>
-            <h2>Containers</h2>
-            <p class="hint">Inspect containers in the shell:</p>
-            <code>k3s crictl ps</code>
-            <p class="hint">
-              Closing this tab stops the node. To move its pods first, use
-              Drain &amp; remove in the control panel.
-            </p>
-            <p class="hint">
-Keep the control-plane tab open to maintain node connections.
-            </p>
-            <div id="wake-lock" class="wake-settings"></div>
           </section>
           <section>
             <h2>Node activity</h2>
